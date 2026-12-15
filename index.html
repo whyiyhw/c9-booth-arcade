@@ -1,0 +1,3454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>BREAKPOINT RICOCHET — Stage A</title>
+<style>
+  :root {
+    --paper: #F4EFE6;
+    --ink: #141414;
+    --cobalt: #0052FF;
+    --orange: #FF4D00;
+    --grid-line: rgba(20, 20, 20, 0.14);
+    --font-swiss: 'Helvetica Neue', 'Helvetica', 'Arial', 'Noto Sans', sans-serif;
+    --font-mono: 'SF Mono', 'Menlo', 'Consolas', 'Liberation Mono', monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--ink);
+    color: var(--ink);
+    font-family: var(--font-swiss);
+  }
+
+  /* Outer drafting sheet frame */
+  .sheet {
+    position: relative;
+    width: 100vw;
+    height: 100dvh;
+    background: var(--paper);
+    display: flex;
+    flex-direction: column;
+    padding: 12px 14px 12px 14px;
+    overflow: hidden;
+  }
+
+  /* Corner architectural crop marks */
+  .crop {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .crop.tl { top: 4px; left: 4px; border-top: 1.5px solid var(--ink); border-left: 1.5px solid var(--ink); }
+  .crop.tr { top: 4px; right: 4px; border-top: 1.5px solid var(--ink); border-right: 1.5px solid var(--ink); }
+  .crop.bl { bottom: 4px; left: 4px; border-bottom: 1.5px solid var(--ink); border-left: 1.5px solid var(--ink); }
+  .crop.br { bottom: 4px; right: 4px; border-bottom: 1.5px solid var(--ink); border-right: 1.5px solid var(--ink); }
+
+  /* Inner Swiss bordered frame */
+  .frame {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+    overflow: hidden;
+  }
+
+  /* ================= SWISS TOP HUD ================= */
+  .hud {
+    display: grid;
+    grid-template-columns: minmax(120px, 19%) 1fr minmax(210px, 28%);
+    border-bottom: 1.5px solid var(--ink);
+    background: var(--paper);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 4;
+  }
+
+  /* Left: Errors Left */
+  .hud-errors {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 6px 10px;
+    border-right: 1.5px solid var(--ink);
+    position: relative;
+  }
+
+  .errors-num {
+    font-size: clamp(34px, 5.2vw, 68px);
+    font-weight: 900;
+    line-height: 0.88;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .errors-label {
+    font-size: clamp(9px, 1.05vw, 13px);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-top: 4px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  /* Center: Countdown Timer */
+  .hud-timer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 4px 12px;
+    border-right: 1.5px solid var(--ink);
+    overflow: hidden;
+  }
+
+  .hud-cross {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 300;
+    color: rgba(20, 20, 20, 0.55);
+    pointer-events: none;
+  }
+  .hud-cross.left { left: 10%; }
+  .hud-cross.right { right: 10%; }
+
+  .timer-val {
+    font-size: clamp(38px, 6.2vw, 80px);
+    font-weight: 900;
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    transition: color 0.12s linear;
+  }
+
+  .timer-val.urgent {
+    color: var(--orange);
+  }
+
+  .timer-bonus {
+    position: absolute;
+    right: 12px;
+    top: 6px;
+    background: var(--orange);
+    color: var(--paper);
+    font-size: clamp(10px, 1.1vw, 13px);
+    font-weight: 900;
+    padding: 2px 6px;
+    letter-spacing: 0.04em;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+    pointer-events: none;
+  }
+  .timer-bonus.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Right: Signal Orange Combo + Controls + Score */
+  .hud-right {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    grid-template-rows: 1fr auto;
+    background: var(--orange);
+    color: var(--ink);
+  }
+
+  .combo-cell {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 6px 8px;
+    border-right: 1.5px solid var(--ink);
+  }
+
+  .combo-val {
+    font-size: clamp(28px, 4.1vw, 54px);
+    font-weight: 900;
+    line-height: 0.88;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .combo-label {
+    font-size: clamp(9px, 1.05vw, 13px);
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    margin-top: 3px;
+    color: var(--ink);
+  }
+
+  .controls-cell {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .hud-btn {
+    appearance: none;
+    border: 1.5px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-mono);
+    font-size: clamp(10px, 0.95vw, 12px);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    min-height: 40px;
+    height: 40px;
+    padding: 0 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background 0.1s ease, color 0.1s ease;
+  }
+  .hud-btn:hover {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .hud-btn:active {
+    transform: translateY(1px);
+  }
+  .hud-btn.muted {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .score-cell {
+    grid-column: 2;
+    grid-row: 2;
+    background: var(--paper);
+    border-top: 1.5px solid var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    gap: 6px;
+  }
+
+  .score-tag {
+    font-family: var(--font-mono);
+    font-size: clamp(8px, 0.78vw, 10px);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: rgba(20, 20, 20, 0.65);
+  }
+
+  .score-val {
+    font-size: clamp(14px, 1.85vw, 24px);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  /* Dimension rule bar below HUD (shows live EXEC chain on right) */
+  .dim-bar {
+    height: 18px;
+    border-bottom: 1px solid var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    color: rgba(20, 20, 20, 0.74);
+    background: var(--paper);
+    flex-shrink: 0;
+    position: relative;
+    gap: 6px;
+  }
+  #dim-wave {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .dim-line {
+    flex: 1;
+    min-width: 18px;
+    height: 1px;
+    background: var(--ink);
+    margin: 0 4px;
+    position: relative;
+  }
+  .dim-line::before, .dim-line::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    width: 0;
+    height: 0;
+    border-top: 3.5px solid transparent;
+    border-bottom: 3.5px solid transparent;
+  }
+  .dim-line::before { left: 0; border-right: 6px solid var(--ink); }
+  .dim-line::after { right: 0; border-left: 6px solid var(--ink); }
+
+  #dim-exec {
+    max-width: 72%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    color: rgba(20, 20, 20, 0.74);
+    transition: color 0.12s ease;
+  }
+  #dim-exec.active {
+    color: var(--cobalt);
+    font-weight: 800;
+  }
+
+  /* ================= CANVAS PLAYFIELD ================= */
+  .stage-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  canvas#game {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Minimal Swiss manual-recall hint capsule */
+  .recall-pill {
+    position: absolute;
+    bottom: 7px;
+    left: 50%;
+    transform: translateX(-50%) translateY(6px);
+    background: var(--ink);
+    color: var(--paper);
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-family: var(--font-mono);
+    font-size: clamp(9px, 0.95vw, 11px);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 6;
+    transition: opacity 0.14s ease, transform 0.14s ease;
+  }
+  .recall-pill.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Minimal single-line onboarding subtitle (first-session.md) */
+  .onboard-sub {
+    position: absolute;
+    left: 50%;
+    bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    max-width: calc(100% - 24px);
+    padding: 5px 12px;
+    background: rgba(244, 239, 230, 0.94);
+    border: 1.5px solid var(--ink);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: clamp(10px, 1vw, 11.5px);
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    line-height: 1.25;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 1;
+    transition: opacity 0.2s ease;
+  }
+  .onboard-sub.is-hidden {
+    opacity: 0;
+  }
+
+  /* Clean Build wave-clear banner */
+  .wave-banner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.92);
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
+    padding: 10px 22px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 7;
+    transition: opacity 0.1s ease, transform 0.12s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .wave-banner.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .wave-banner-text {
+    font-size: clamp(18px, 3vw, 30px);
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .wave-banner-plus {
+    background: var(--orange);
+    color: var(--ink);
+    font-size: clamp(16px, 2.5vw, 24px);
+    font-weight: 900;
+    padding: 2px 10px;
+    white-space: nowrap;
+  }
+
+  /* ================= 60s GAME OVER SWISS MODAL ================= */
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(244, 239, 230, 0.84);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.16s ease;
+  }
+  .modal-backdrop.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .modal-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--paper);
+    border: 2.5px solid var(--ink);
+    box-shadow: 8px 8px 0 var(--ink);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .modal-header {
+    background: var(--orange);
+    border-bottom: 2px solid var(--ink);
+    padding: 12px 16px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .modal-title {
+    font-size: clamp(20px, 3vw, 26px);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .modal-seed {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+
+  .modal-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .stat-box {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .stat-box.full {
+    grid-column: 1 / span 2;
+    border-bottom: 1.5px solid var(--ink);
+  }
+  .stat-box.left {
+    border-right: 1.5px solid var(--ink);
+  }
+
+  .stat-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: rgba(20, 20, 20, 0.65);
+  }
+
+  .stat-value {
+    font-size: clamp(28px, 4.5vw, 44px);
+    font-weight: 900;
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .stat-value.accent {
+    color: var(--cobalt);
+  }
+
+  .modal-footer {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .play-again-btn {
+    appearance: none;
+    width: 100%;
+    min-height: 44px;
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-swiss);
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    padding: 12px 16px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: background 0.1s ease, color 0.1s ease;
+  }
+  .play-again-btn:hover {
+    background: var(--cobalt);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+  .play-again-btn:active {
+    transform: translateY(1px);
+  }
+
+  .modal-hint {
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(20, 20, 20, 0.65);
+  }
+
+  /* ================= MOBILE 390x844 ADAPTATION ================= */
+  @media (max-width: 640px) {
+    .sheet {
+      padding: 6px 6px 8px 6px;
+    }
+    .hud {
+      grid-template-columns: 56px 1fr 174px;
+    }
+    .hud-errors {
+      padding: 4px 4px;
+    }
+    .errors-num {
+      font-size: 28px;
+    }
+    .errors-label {
+      font-size: 7.5px;
+      letter-spacing: 0.02em;
+    }
+    .hud-timer {
+      padding: 4px 4px;
+    }
+    .hud-cross {
+      display: none;
+    }
+    .timer-val {
+      font-size: 30px;
+    }
+    .hud-right {
+      grid-template-columns: 48px 1fr;
+    }
+    .combo-cell {
+      padding: 4px 2px;
+    }
+    .combo-val {
+      font-size: 22px;
+    }
+    .combo-label {
+      font-size: 7.5px;
+    }
+    .controls-cell {
+      padding: 4px;
+      gap: 4px;
+    }
+    .hud-btn {
+      min-height: 40px;
+      height: 40px;
+      font-size: 9px;
+      padding: 0 4px;
+    }
+    .score-cell {
+      padding: 3px 5px;
+    }
+    .score-tag {
+      font-size: 8px;
+      letter-spacing: 0.04em;
+    }
+    .score-val {
+      font-size: 11.5px;
+      width: auto;
+      text-align: right;
+    }
+    .dim-bar {
+      height: 16px;
+      font-size: 8px;
+      padding: 0 5px;
+    }
+    #dim-exec {
+      max-width: 74%;
+    }
+    .recall-pill {
+      font-size: 8.5px;
+      padding: 3px 10px;
+      bottom: 6px;
+    }
+    .onboard-sub {
+      bottom: max(8px, env(safe-area-inset-bottom, 0px));
+      padding: 5px 10px;
+      font-size: 9.5px;
+      letter-spacing: 0.04em;
+      white-space: normal;
+      text-align: center;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="crop tl"></div>
+    <div class="crop tr"></div>
+    <div class="crop bl"></div>
+    <div class="crop br"></div>
+
+    <div class="frame">
+      <!-- SWISS TOP HUD -->
+      <header class="hud" aria-label="Game HUD">
+        <div class="hud-errors">
+          <div class="errors-num" id="hud-errors">04</div>
+          <div class="errors-label">BUGS LEFT</div>
+        </div>
+
+        <div class="hud-timer">
+          <span class="hud-cross left">+</span>
+          <div class="timer-val" id="hud-timer">60.0s</div>
+          <span class="hud-cross right">+</span>
+          <div class="timer-bonus" id="hud-bonus">+3.0s</div>
+        </div>
+
+        <div class="hud-right">
+          <div class="combo-cell">
+            <div class="combo-val" id="hud-combo">x1</div>
+            <div class="combo-label">COMBO</div>
+          </div>
+          <div class="controls-cell">
+            <button class="hud-btn" id="btn-mute" type="button" title="Toggle Sound [M]">SFX: ON</button>
+            <button class="hud-btn" id="btn-restart" type="button" title="Restart [R]">RESTART</button>
+          </div>
+          <div class="score-cell">
+            <span class="score-tag">SCORE</span>
+            <span class="score-val" id="hud-score">000,000</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- ARCHITECTURAL DIMENSION BAR + LIVE EXEC CHAIN -->
+      <div class="dim-bar">
+        <span id="dim-wave">WAVE 01</span>
+        <div class="dim-line"></div>
+        <span id="dim-exec">EXEC: READY</span>
+      </div>
+
+      <!-- PLAYFIELD -->
+      <main class="stage-wrap" id="stage-wrap">
+        <canvas id="game"></canvas>
+
+        <!-- MANUAL RECALL HINT CAPSULE -->
+        <div class="recall-pill" id="recall-pill">CLICK / SPACE TO RECALL</div>
+
+        <!-- SINGLE-LINE ONBOARDING SUBTITLE -->
+        <div class="onboard-sub" id="onboard-hint" role="status" aria-live="polite">
+          AIM WITH MOUSE · PULL CUE TO SHOOT · RIGHT-CLICK CANCEL
+        </div>
+
+        <!-- WAVE CLEAR BANNER -->
+        <div class="wave-banner" id="wave-banner">
+          <span class="wave-banner-text">CLEAN BUILD</span>
+          <span class="wave-banner-plus">+3.0s</span>
+        </div>
+
+        <!-- 60S GAME OVER MODAL -->
+        <div class="modal-backdrop" id="modal-gameover" role="dialog" aria-modal="true">
+          <div class="modal-card">
+            <div class="modal-header">
+              <div class="modal-title">TIME EXPIRED</div>
+              <div class="modal-seed" id="modal-seed">SEED #0000</div>
+            </div>
+            <div class="modal-stats">
+              <div class="stat-box full">
+                <div class="stat-label">FINAL SCORE</div>
+                <div class="stat-value" id="final-score">000,000</div>
+              </div>
+              <div class="stat-box left">
+                <div class="stat-label">WAVES CLEARED</div>
+                <div class="stat-value accent" id="final-waves">0</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">MAX COMBO</div>
+                <div class="stat-value" id="final-combo">x1</div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="play-again-btn" id="btn-play-again" type="button">PLAY AGAIN</button>
+              <div class="modal-hint">PRESS [SPACE] OR [R] FOR NEW RANDOM SEED</div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONSTANTS & PALETTE (STRICT SWISS BAUHAUS PRINT — NO NEON / NO GLOW)
+  // =========================================================================
+  const PALETTE = {
+    paper: '#F4EFE6',
+    ink: '#141414',
+    cobalt: '#0052FF',
+    orange: '#FF4D00',
+    gridFine: 'rgba(20, 20, 20, 0.075)',
+    gridMajor: 'rgba(20, 20, 20, 0.16)',
+    crosshair: 'rgba(20, 20, 20, 0.42)',
+    guideLine: 'rgba(20, 20, 20, 0.78)',
+    guideFork: 'rgba(0, 82, 255, 0.84)',
+    guideBoost: 'rgba(255, 77, 0, 0.88)'
+  };
+
+  const GAME_DURATION = 60.0;
+  const WAVE_TIME_BONUS = 3.0;
+
+  // New Recall State Machine Constants
+  const IDLE_RECALL_BASE = 3.2;       // Initial & target-hit reset idle timeout
+  const IDLE_RECALL_CAP = 4.0;        // Max idle timeout after bounce extensions
+  const BOUNCE_TIME_BONUS = 0.9;      // +0.9s per valid wall/baffle bounce
+  const MAX_BOUNCE_BONUSES = 4;       // Only first 4 bounces grant +0.9s
+  const GRACE_LOOKAHEAD_SEC = 0.12;   // 120ms ray check before auto-recall
+  const GRACE_EXTENSION_SEC = 0.35;   // +0.35s grace when target is imminent
+  const SHOT_MAX_DURATION = 7.0;      // Hard cap per shot
+  const MANUAL_RECALL_GUARD = 0.18;   // 0.18s post-launch guard before manual recall
+  const MANUAL_RECALL_DURATION = 0.14;// 0.14s ultra-snappy magnetic recall
+  const AUTO_RECALL_DURATION = 0.18;  // Auto magnetic recall duration
+  const RECALL_HINT_DELAY = 0.6;      // Show bottom recall capsule after 0.6s flight
+
+  // Code Node Constants
+  const FORK_HALF_ANGLE = (18 * Math.PI) / 180; // ±18° split
+  const LOOP_SPEED_MULT = 1.3;                  // 1.3x speed boost
+  const MAX_SPEED_MULT = 2.2;                   // Stability cap on stacked speed
+  const MAX_SHOT_MULT = 16;                     // Cap on stacked loop(2x) multiplier
+  const LOOP_REARM_COOLDOWN = 0.25;             // Prevents double-trigger on same pass
+
+  const WAVE_TRANSITION_SEC = 0.42;   // < 0.5s seamless wave clear
+  const HITSTOP_SEC = 0.035;          // 35ms crisp impact freeze
+  const MAX_ACTIVE_BALLS = 8;
+  const WALL_CAPSULE_R = 14;
+  const EPS = 0.05;
+
+  // =========================================================================
+  // 2. SEEDED PRNG (MULBERRY32)
+  // =========================================================================
+  function createRNG(seed) {
+    let a = seed >>> 0;
+    return function next() {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function randomSeed() {
+    return (Math.floor(Math.random() * 0xFFFFFF) + 1) >>> 0;
+  }
+
+  // =========================================================================
+  // 3. PROCEDURAL WEB AUDIO ENGINE (PENTATONIC COMBO + DRY PERCUSSIVE CLICKS)
+  // =========================================================================
+  const AudioEngine = (() => {
+    let ctx = null;
+    let muted = false;
+    const PENTATONIC = [
+      523.25, 587.33, 659.25, 783.99, 880.00,
+      1046.50, 1174.66, 1318.51, 1567.98, 1760.00,
+      2093.00, 2349.32
+    ];
+
+    function ensureCtx() {
+      if (muted) return null;
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    }
+
+    function unlock() {
+      if (muted) return;
+      ensureCtx();
+    }
+
+    function setMuted(val) {
+      muted = !!val;
+    }
+
+    function isMuted() {
+      return muted;
+    }
+
+    function playLaunch() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.065);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    function playWallBounce() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = 'sine';
+      const base = 185 + Math.random() * 35;
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(88, now + 0.032);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.04);
+    }
+
+    function playBugHit(combo) {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const freq = PENTATONIC[Math.min(Math.max(0, combo - 1), PENTATONIC.length - 1)];
+
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.015, now + 0.11);
+      gain.gain.setValueAtTime(0.19, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+
+      const osc2 = c.createOscillator();
+      const gain2 = c.createGain();
+      osc2.type = 'square';
+      osc2.frequency.setValueAtTime(freq * 2, now);
+      osc2.frequency.exponentialRampToValueAtTime(freq * 0.5, now + 0.025);
+      gain2.gain.setValueAtTime(0.06, now);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+      osc2.connect(gain2);
+      gain2.connect(c.destination);
+      osc2.start(now);
+      osc2.stop(now + 0.035);
+    }
+
+    function playForkHit(combo) {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const freq = PENTATONIC[Math.min(Math.max(0, combo - 1), PENTATONIC.length - 1)];
+      [1, 1.5].forEach((mult, idx) => {
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * mult, now + idx * 0.025);
+        gain.gain.setValueAtTime(0.14, now + idx * 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.025 + 0.16);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now + idx * 0.025);
+        osc.stop(now + idx * 0.025 + 0.17);
+      });
+    }
+
+    function playLoopBoost(mult) {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const stepIdx = Math.min(4, Math.max(0, Math.round(Math.log2(Math.max(2, mult))) - 1));
+      const baseFreq = PENTATONIC[3 + stepIdx];
+      // Crisp ascending two-note arpeggio chime
+      [1, 1.25, 1.5].forEach((ratio, idx) => {
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'triangle';
+        const t0 = now + idx * 0.032;
+        osc.frequency.setValueAtTime(baseFreq * ratio, t0);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * ratio * 1.06, t0 + 0.09);
+        gain.gain.setValueAtTime(0.14, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.13);
+      });
+    }
+
+    function playRecall(isManual = false) {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = 'sine';
+      const dur = isManual ? 0.11 : 0.16;
+      osc.frequency.setValueAtTime(isManual ? 340 : 280, now);
+      osc.frequency.exponentialRampToValueAtTime(isManual ? 860 : 740, now + dur);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.02);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.03);
+    }
+
+    function playWaveClear() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'triangle';
+        const t0 = now + i * 0.045;
+        osc.frequency.setValueAtTime(f, t0);
+        gain.gain.setValueAtTime(0.14, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.19);
+      });
+    }
+
+    function playGameOver() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      [392.0, 329.63, 261.63].forEach((f, i) => {
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'triangle';
+        const t0 = now + i * 0.09;
+        osc.frequency.setValueAtTime(f, t0);
+        gain.gain.setValueAtTime(0.14, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.24);
+      });
+    }
+
+    return {
+      unlock, setMuted, isMuted,
+      playLaunch, playWallBounce, playBugHit, playForkHit,
+      playLoopBoost, playRecall, playWaveClear, playGameOver
+    };
+  })();
+
+  // =========================================================================
+  // 4. EXACT ANALYTICAL SWEPT CIRCLE CCD SOLVER (CIRCLE + CAPSULE ONLY)
+  //    Shared 1:1 by BOTH real-time physics stepping AND dashed aim preview!
+  // =========================================================================
+  function rotateVec(vx, vy, angleRad) {
+    const c = Math.cos(angleRad);
+    const s = Math.sin(angleRad);
+    return {
+      x: vx * c - vy * s,
+      y: vx * s + vy * c
+    };
+  }
+
+  function sweepCircleVsCircle(px, py, dx, dy, ballR, cx, cy, cr) {
+    const sumR = ballR + cr;
+    const mx = px - cx;
+    const my = py - cy;
+    const a = dx * dx + dy * dy;
+    if (a < 1e-12) return null;
+
+    const c = mx * mx + my * my - sumR * sumR;
+    const mDotD = mx * dx + my * dy;
+
+    if (c <= 0) {
+      if (mDotD < -1e-9) {
+        const mLen = Math.hypot(mx, my);
+        if (mLen > 1e-9) {
+          return { t: 0, nx: mx / mLen, ny: my / mLen };
+        }
+        const dLen = Math.sqrt(a);
+        return { t: 0, nx: -dx / dLen, ny: -dy / dLen };
+      }
+      return null;
+    }
+
+    if (mDotD >= 0) return null;
+
+    const b = 2 * mDotD;
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) return null;
+
+    const t = (-b - Math.sqrt(disc)) / (2 * a);
+    if (t < 0 || t > 1) return null;
+
+    const hx = px + dx * t - cx;
+    const hy = py + dy * t - cy;
+    const hLen = Math.hypot(hx, hy);
+    if (hLen < 1e-9) {
+      const dLen = Math.sqrt(a);
+      return { t, nx: -dx / dLen, ny: -dy / dLen };
+    }
+    return { t, nx: hx / hLen, ny: hy / hLen };
+  }
+
+  function sweepCircleVsCapsule(px, py, dx, dy, ballR, ax, ay, bx, by, capR) {
+    const ux = bx - ax;
+    const uy = by - ay;
+    const segLen = Math.hypot(ux, uy);
+    if (segLen < 1e-6) {
+      return sweepCircleVsCircle(px, py, dx, dy, ballR, ax, ay, capR);
+    }
+
+    const sumR = ballR + capR;
+    const tx = ux / segLen;
+    const ty = uy / segLen;
+    const nx0 = -ty;
+    const ny0 = tx;
+
+    const relX = px - ax;
+    const relY = py - ay;
+    const proj = Math.max(0, Math.min(segLen, relX * tx + relY * ty));
+    const qx = ax + tx * proj;
+    const qy = ay + ty * proj;
+    const wx = px - qx;
+    const wy = py - qy;
+    const distSq = wx * wx + wy * wy;
+
+    if (distSq <= sumR * sumR) {
+      const wLen = Math.sqrt(distSq);
+      const nX = wLen > 1e-9 ? wx / wLen : nx0;
+      const nY = wLen > 1e-9 ? wy / wLen : ny0;
+      if (dx * nX + dy * nY < -1e-9) {
+        return { t: 0, nx: nX, ny: nY };
+      }
+      return null;
+    }
+
+    let best = null;
+
+    const d0 = relX * nx0 + relY * ny0;
+    const vn = dx * nx0 + dy * ny0;
+
+    if (d0 > sumR && vn < -1e-12) {
+      const t = (sumR - d0) / vn;
+      if (t >= 0 && t <= 1) {
+        const hx = px + dx * t - ax;
+        const hy = py + dy * t - ay;
+        const s = hx * tx + hy * ty;
+        if (s >= 0 && s <= segLen) {
+          best = { t, nx: nx0, ny: ny0 };
+        }
+      }
+    }
+
+    if (d0 < -sumR && vn > 1e-12) {
+      const t = (-sumR - d0) / vn;
+      if (t >= 0 && t <= 1) {
+        const hx = px + dx * t - ax;
+        const hy = py + dy * t - ay;
+        const s = hx * tx + hy * ty;
+        if (s >= 0 && s <= segLen) {
+          if (!best || t < best.t) {
+            best = { t, nx: -nx0, ny: -ny0 };
+          }
+        }
+      }
+    }
+
+    const hitA = sweepCircleVsCircle(px, py, dx, dy, ballR, ax, ay, capR);
+    if (hitA && (!best || hitA.t < best.t)) {
+      best = hitA;
+    }
+
+    const hitB = sweepCircleVsCircle(px, py, dx, dy, ballR, bx, by, capR);
+    if (hitB && (!best || hitB.t < best.t)) {
+      best = hitB;
+    }
+
+    return best;
+  }
+
+  /**
+   * Finds the earliest collision/trigger across ALL world entities:
+   * walls, baffles, orange bugs, fork() nodes, and loop(2x) trigger rings.
+   */
+  function findEarliestHit(px, py, dx, dy, ballR, world, ignoredIds, ballRef) {
+    let best = null;
+
+    // 1. Boundary Wall Capsules
+    for (let i = 0; i < world.walls.length; i++) {
+      const w = world.walls[i];
+      const hit = sweepCircleVsCapsule(px, py, dx, dy, ballR, w.ax, w.ay, w.bx, w.by, w.r);
+      if (hit && (!best || hit.t < best.t)) {
+        best = { ...hit, type: 'wall', target: w };
+      }
+    }
+
+    // 2. Baffle Capsules
+    for (let i = 0; i < world.baffles.length; i++) {
+      const b = world.baffles[i];
+      const hit = sweepCircleVsCapsule(px, py, dx, dy, ballR, b.ax, b.ay, b.bx, b.by, b.r);
+      if (hit && (!best || hit.t < best.t)) {
+        best = { ...hit, type: 'baffle', target: b };
+      }
+    }
+
+    // 3. Orange Bug Circles
+    for (let i = 0; i < world.bugs.length; i++) {
+      const bug = world.bugs[i];
+      if (!bug.alive) continue;
+      if (ignoredIds && ignoredIds.has(bug.id)) continue;
+      const hit = sweepCircleVsCircle(px, py, dx, dy, ballR, bug.x, bug.y, bug.r);
+      if (hit && (!best || hit.t < best.t)) {
+        best = { ...hit, type: 'bug', target: bug };
+      }
+    }
+
+    // 4. Cobalt fork() Nodes
+    for (let i = 0; i < world.forks.length; i++) {
+      const fk = world.forks[i];
+      if (!fk.alive) continue;
+      if (ignoredIds && ignoredIds.has(fk.id)) continue;
+      const hit = sweepCircleVsCircle(px, py, dx, dy, ballR, fk.x, fk.y, fk.r);
+      if (hit && (!best || hit.t < best.t)) {
+        best = { ...hit, type: 'fork', target: fk };
+      }
+    }
+
+    // 5. Concentric loop(2x) Pass-Through Trigger Rings
+    for (let i = 0; i < world.loops.length; i++) {
+      const lp = world.loops[i];
+      if (ignoredIds && ignoredIds.has(lp.id)) continue;
+      if (ballRef) {
+        if (ballRef.insideLoops.has(lp.id)) continue;
+        if ((ballRef.loopCooldowns.get(lp.id) || 0) > 0) continue;
+      }
+      const hit = sweepCircleVsCircle(px, py, dx, dy, ballR, lp.x, lp.y, lp.r);
+      if (hit && (!best || hit.t < best.t)) {
+        best = { ...hit, type: 'loop', target: lp };
+      }
+    }
+
+    return best;
+  }
+
+  /**
+   * Exact Swept Circle CCD Trajectory Preview.
+   * Supports pass-through loop(2x) triggers AND dual ±18° fork() preview branches!
+   */
+  function computeAimPreview(startX, startY, dirX, dirY, ballR, world, maxBounces = 3) {
+    const branches = [];
+    const maxRayLen = Math.hypot(world.width, world.height) * 1.8;
+    const MAX_BRANCHES = 5;
+
+    function traceBranch(sx, sy, vx0, vy0, bouncesLeft, baseIgnored, isForkChild, boostedStart) {
+      if (branches.length >= MAX_BRANCHES) return;
+      const segments = [];
+      const impacts = [];
+      const ignoredIds = new Set(baseIgnored);
+
+      let cx = sx;
+      let cy = sy;
+      let vx = vx0;
+      let vy = vy0;
+      let boosted = boostedStart;
+      let iter = 0;
+
+      const branchObj = {
+        segments,
+        impacts,
+        isForkChild
+      };
+      branches.push(branchObj);
+
+      while (bouncesLeft > 0 && iter < 10) {
+        iter++;
+        const dx = vx * maxRayLen;
+        const dy = vy * maxRayLen;
+        const hit = findEarliestHit(cx, cy, dx, dy, ballR, world, ignoredIds, null);
+        if (!hit) {
+          segments.push({ x0: cx, y0: cy, x1: cx + dx, y1: cy + dy, boosted });
+          break;
+        }
+
+        const hx = cx + dx * hit.t;
+        const hy = cy + dy * hit.t;
+        segments.push({ x0: cx, y0: cy, x1: hx, y1: hy, boosted });
+        impacts.push({
+          x: hx,
+          y: hy,
+          nx: hit.nx,
+          ny: hit.ny,
+          type: hit.type,
+          target: hit.target
+        });
+
+        if (hit.type === 'loop') {
+          // Pass-through trigger: no bounce, boost following segments
+          ignoredIds.add(hit.target.id);
+          boosted = true;
+          cx = hx + vx * EPS;
+          cy = hy + vy * EPS;
+          continue;
+        }
+
+        if (hit.type === 'fork') {
+          // Split into two ±18° forked preview branches from exact contact point
+          ignoredIds.add(hit.target.id);
+          const childBounces = Math.max(2, bouncesLeft - 1);
+          const leftDir = rotateVec(vx, vy, -FORK_HALF_ANGLE);
+          const rightDir = rotateVec(vx, vy, FORK_HALF_ANGLE);
+          traceBranch(hx, hy, leftDir.x, leftDir.y, childBounces, ignoredIds, true, boosted);
+          traceBranch(hx, hy, rightDir.x, rightDir.y, childBounces, ignoredIds, true, boosted);
+          break;
+        }
+
+        if (hit.type === 'bug') {
+          ignoredIds.add(hit.target.id);
+        }
+
+        // Solid bounce reflection (wall, baffle, bug)
+        const vn = vx * hit.nx + vy * hit.ny;
+        if (vn < 0) {
+          vx = vx - 2 * vn * hit.nx;
+          vy = vy - 2 * vn * hit.ny;
+          const len = Math.hypot(vx, vy) || 1;
+          vx /= len;
+          vy /= len;
+        }
+
+        cx = hx + hit.nx * EPS;
+        cy = hy + hit.ny * EPS;
+        bouncesLeft--;
+      }
+    }
+
+    traceBranch(startX, startY, dirX, dirY, maxBounces, new Set(), false, false);
+    return { branches };
+  }
+
+  function distPointToSegment(px, py, ax, ay, bx, by) {
+    const ux = bx - ax;
+    const uy = by - ay;
+    const lenSq = ux * ux + uy * uy;
+    if (lenSq < 1e-8) return Math.hypot(px - ax, py - ay);
+    const t = Math.max(0, Math.min(1, ((px - ax) * ux + (py - ay) * uy) / lenSq));
+    return Math.hypot(px - (ax + t * ux), py - (ay + t * uy));
+  }
+
+  function distSegmentToSegment(ax, ay, bx, by, cx, cy, dx, dy) {
+    let minD = Math.min(
+      distPointToSegment(ax, ay, cx, cy, dx, dy),
+      distPointToSegment(bx, by, cx, cy, dx, dy),
+      distPointToSegment(cx, cy, ax, ay, bx, by),
+      distPointToSegment(dx, dy, ax, ay, bx, by)
+    );
+    for (let s = 0.25; s <= 0.75; s += 0.25) {
+      const mx = ax + (bx - ax) * s;
+      const my = ay + (by - ay) * s;
+      minD = Math.min(minD, distPointToSegment(mx, my, cx, cy, dx, dy));
+    }
+    return minD;
+  }
+
+  // =========================================================================
+  // 5. PAPER TEXTURE GENERATOR (OFFSCREEN CANVAS NOISE)
+  // =========================================================================
+  function createPaperPattern(ctx) {
+    const size = 180;
+    const off = document.createElement('canvas');
+    off.width = size;
+    off.height = size;
+    const octx = off.getContext('2d');
+
+    octx.fillStyle = PALETTE.paper;
+    octx.fillRect(0, 0, size, size);
+
+    const img = octx.getImageData(0, 0, size, size);
+    const data = img.data;
+    const rng = createRNG(90210);
+    for (let i = 0; i < data.length; i += 4) {
+      const grain = (rng() - 0.5) * 14;
+      data[i]     = Math.max(0, Math.min(255, data[i] + grain));
+      data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + grain * 0.95));
+      data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + grain * 0.85));
+    }
+    octx.putImageData(img, 0, 0);
+
+    octx.strokeStyle = 'rgba(20, 20, 20, 0.025)';
+    octx.lineWidth = 0.8;
+    for (let k = 0; k < 28; k++) {
+      const x = rng() * size;
+      const y = rng() * size;
+      const len = 4 + rng() * 10;
+      const ang = rng() * Math.PI * 2;
+      octx.beginPath();
+      octx.moveTo(x, y);
+      octx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      octx.stroke();
+    }
+
+    return ctx.createPattern(off, 'repeat');
+  }
+
+  // =========================================================================
+  // 6. DOM REFERENCES & GAME STATE
+  // =========================================================================
+  const stageWrap = document.getElementById('stage-wrap');
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  const elErrors = document.getElementById('hud-errors');
+  const elTimer = document.getElementById('hud-timer');
+  const elBonus = document.getElementById('hud-bonus');
+  const elCombo = document.getElementById('hud-combo');
+  const elScore = document.getElementById('hud-score');
+  const elDimWave = document.getElementById('dim-wave');
+  const elDimExec = document.getElementById('dim-exec');
+  const elRecallPill = document.getElementById('recall-pill');
+  const elOnboardHint = document.getElementById('onboard-hint');
+  const elWaveBanner = document.getElementById('wave-banner');
+  const elModal = document.getElementById('modal-gameover');
+  const elModalSeed = document.getElementById('modal-seed');
+  const elFinalScore = document.getElementById('final-score');
+  const elFinalWaves = document.getElementById('final-waves');
+  const elFinalCombo = document.getElementById('final-combo');
+  const btnMute = document.getElementById('btn-mute');
+  const btnRestart = document.getElementById('btn-restart');
+  const btnPlayAgain = document.getElementById('btn-play-again');
+
+  let paperPattern = null;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  const state = {
+    mode: 'ATTRACT',       // 'ATTRACT' | 'PLAYING' | 'GAMEOVER'
+    phase: 'AIMING',       // 'AIMING' | 'FLYING' | 'RECALLING' | 'WAVE_CLEAR'
+    seed: randomSeed(),
+    rng: null,
+    wave: 1,
+    wavesCleared: 0,
+    score: 0,
+    combo: 1,
+    shotCombo: 0,
+    shotMult: 1,
+    maxCombo: 1,
+    execChain: [],
+    timeLeft: GAME_DURATION,
+
+    // New Recall State Machine fields
+    idleRemaining: IDLE_RECALL_BASE,
+    idleBounceBonusCount: 0,
+    shotElapsed: 0,
+    graceUsed: false,
+    recallTimer: 0,
+    recallDuration: AUTO_RECALL_DURATION,
+
+    waveClearTimer: 0,
+    hitstopTimer: 0,
+    shakeMag: 0,
+    bonusToastTimer: 0,
+
+    // Arena metrics
+    width: 800,
+    height: 500,
+    ballR: 13,
+    ballSpeed: 900,
+    launcherX: 400,
+    launcherY: 444,
+
+    // World entities (strictly Circle + Capsule)
+    walls: [],
+    baffles: [],
+    bugs: [],
+    forks: [],
+    loops: [],
+    balls: [],
+    effects: [],
+    loopWaves: [],
+    floatingTexts: [],
+    annotations: [],
+
+    // Pointer aiming
+    isDragging: false,
+    isCharging: false,
+    pointerId: null,
+    pointerType: 'mouse',
+    dragStartX: 0,
+    dragStartY: 0,
+    dragCurX: 0,
+    dragCurY: 0,
+    hoverX: 0,
+    hoverY: 0,
+    hasHover: false,
+    chargePower: 0.85,
+    cuePullPx: 0,
+    cueStrikeTimer: 0,
+    cueStrikePullPx: 0,
+    shotsFired: 0,
+    aimValid: false,
+    aimDirX: 0,
+    aimDirY: -1,
+    preview: null,
+
+    // Attract mode autopilot
+    attractTimer: 0,
+    attractTargetDir: { x: 0, y: -1 },
+    attractAimProgress: 0
+  };
+
+  let nextEntityId = 1;
+
+  // =========================================================================
+  // 7. ARENA SIZING & BOUNDARY WALL CAPSULES
+  // =========================================================================
+  function buildWallCapsules() {
+    const W = state.width;
+    const H = state.height;
+    const r = WALL_CAPSULE_R;
+    state.walls = [
+      { id: 'wall-top',    ax: -r,    ay: -r,    bx: W + r, by: -r,    r },
+      { id: 'wall-bottom', ax: -r,    ay: H + r, bx: W + r, by: H + r, r },
+      { id: 'wall-left',   ax: -r,    ay: -r,    bx: -r,    by: H + r, r },
+      { id: 'wall-right',  ax: W + r, ay: -r,    bx: W + r, by: H + r, r }
+    ];
+  }
+
+  function computeMetrics() {
+    const rect = stageWrap.getBoundingClientRect();
+    state.width = Math.max(300, Math.floor(rect.width));
+    state.height = Math.max(260, Math.floor(rect.height));
+
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(state.width * dpr);
+    canvas.height = Math.floor(state.height * dpr);
+
+    const minDim = Math.min(state.width, state.height);
+    state.ballR = Math.max(9.5, Math.min(14.5, minDim * 0.025));
+    state.ballSpeed = Math.max(760, Math.min(1260, Math.hypot(state.width, state.height) * 1.12));
+    state.launcherX = state.width * 0.5;
+    // Raise launcher so full Bauhaus cue stick + pull-back travel stay inside canvas
+    state.launcherY = state.height - Math.max(115, state.ballR * 7.5);
+
+    buildWallCapsules();
+  }
+
+  // =========================================================================
+  // 8. PROCEDURAL SWISS WAVE GENERATOR (STRICTLY CAPSULES + CIRCLES)
+  // =========================================================================
+  function generateWave(waveNum) {
+    state.wave = waveNum;
+    state.baffles = [];
+    state.bugs = [];
+    state.forks = [];
+    state.loops = [];
+    state.balls = [];
+    state.effects = [];
+    state.loopWaves = [];
+    state.floatingTexts = [];
+    state.annotations = [];
+    state.phase = 'AIMING';
+    state.idleRemaining = IDLE_RECALL_BASE;
+    state.idleBounceBonusCount = 0;
+    state.shotElapsed = 0;
+    state.graceUsed = false;
+    state.shotCombo = 0;
+    state.shotMult = 1;
+    state.combo = 1;
+    state.execChain = [];
+    state.preview = null;
+    elRecallPill.classList.remove('show');
+
+    const rng = state.rng;
+    const W = state.width;
+    const H = state.height;
+    const minDim = Math.min(W, H);
+    const lx = state.launcherX;
+    const ly = state.launcherY;
+    const ballR = state.ballR;
+
+    const capR = Math.max(6.5, Math.min(10.5, minDim * 0.017));
+    const bugR = Math.max(12, Math.min(18, minDim * 0.032));
+    const forkR = Math.max(17, Math.min(23, minDim * 0.040));
+    const loopR = Math.max(18, Math.min(25, minDim * 0.044));
+
+    const topSafe = Math.max(38, H * 0.08);
+    const sideSafe = Math.max(28, bugR + ballR * 1.6);
+    const bottomSafe = ly - Math.max(100, ballR * 7.5);
+    const usableH = Math.max(160, bottomSafe - topSafe);
+    const spanX = Math.min((W * 0.5) - sideSafe - 14, usableH * 0.44);
+
+    function pushBaffleFromNormal(cx, cy, nx, ny, halfLen) {
+      const tx = -ny;
+      const ty = nx;
+      const b = {
+        id: 'baffle-' + (nextEntityId++),
+        ax: cx - tx * halfLen,
+        ay: cy - ty * halfLen,
+        bx: cx + tx * halfLen,
+        by: cy + ty * halfLen,
+        r: capR,
+        hitFlash: 0,
+        code: String(state.baffles.length + 1).padStart(2, '0')
+      };
+      state.baffles.push(b);
+      return b;
+    }
+
+    function pushBug(x, y) {
+      state.bugs.push({
+        id: 'bug-' + (nextEntityId++),
+        x, y,
+        r: bugR,
+        alive: true,
+        popScale: 0.01
+      });
+    }
+
+    function pushFork(x, y) {
+      state.forks.push({
+        id: 'fork-' + (nextEntityId++),
+        x, y,
+        r: forkR,
+        alive: true,
+        pulse: rng() * Math.PI * 2
+      });
+    }
+
+    function pushLoop(x, y) {
+      state.loops.push({
+        id: 'loop-' + (nextEntityId++),
+        x, y,
+        r: loopR,
+        pulse: rng() * Math.PI * 2,
+        flash: 0
+      });
+    }
+
+    function addBaffleAnnotations() {
+      // Intentionally omitted: keep playfield clean per HUD-Read audit
+    }
+
+    // =========================================================================
+    // WAVE 1: 1 angled baffle + 3 compact orange bugs, NO fork(), NO loop(2x)
+    // Invariant: 0-deg straight-up shot hits 0 bugs; bank shot clears all 3!
+    // =========================================================================
+    if (waveNum === 1) {
+      const halfLen = Math.max(44, Math.min(72, spanX * 0.46));
+      const px = Math.max(sideSafe + halfLen * 0.9 + capR + ballR, lx - Math.max(64, spanX * 0.86));
+      const py = topSafe + usableH * 0.36;
+
+      const inDx = px - lx;
+      const inDy = py - ly;
+      const inLen = Math.hypot(inDx, inDy) || 1;
+      const inX = inDx / inLen;
+      const inY = inDy / inLen;
+
+      const outAngle = 0.14;
+      const outX = Math.cos(outAngle);
+      const outY = Math.sin(outAngle);
+
+      let nx = outX - inX;
+      let ny = outY - inY;
+      const nLen = Math.hypot(nx, ny) || 1;
+      nx /= nLen;
+      ny /= nLen;
+
+      const surfaceOffset = ballR + capR;
+      pushBaffleFromNormal(px - nx * surfaceOffset, py - ny * surfaceOffset, nx, ny, halfLen);
+
+      const minRightX = lx + ballR + bugR + 20;
+      const maxRightX = W - sideSafe - bugR * 0.4;
+      const spacing = Math.min(bugR * 2.55, Math.max(bugR * 2.15, (maxRightX - minRightX) * 0.44));
+      const startX = Math.min(minRightX + bugR * 0.25, maxRightX - spacing * 2 * outX);
+      const s0 = (startX - px) / outX;
+
+      for (let i = 0; i < 3; i++) {
+        const s = s0 + i * spacing;
+        pushBug(px + outX * s, py + outY * s);
+      }
+
+      updateHUD();
+      return;
+    }
+
+    // =========================================================================
+    // WAVE 2: Introduce 1 cobalt fork() + 2 symmetric baffles + 4 clustered bugs
+    // =========================================================================
+    if (waveNum === 2) {
+      const forkX = lx;
+      const forkY = topSafe + usableH * 0.50;
+      pushFork(forkX, forkY);
+
+      const splitAngle = 0.59;
+      const dx = Math.sin(splitAngle);
+      const dy = -Math.cos(splitAngle);
+      const d1 = Math.min(spanX * 0.62, usableH * 0.26);
+      const d2 = d1 + bugR * 2.55;
+
+      for (const sign of [-1, 1]) {
+        pushBug(
+          Math.max(sideSafe, Math.min(W - sideSafe, forkX + sign * dx * d1)),
+          Math.max(topSafe + bugR, forkY + dy * d1)
+        );
+        pushBug(
+          Math.max(sideSafe, Math.min(W - sideSafe, forkX + sign * dx * d2)),
+          Math.max(topSafe + bugR, forkY + dy * d2)
+        );
+      }
+
+      const bHalf = Math.max(38, Math.min(64, spanX * 0.42));
+      const bY = topSafe + usableH * 0.14;
+      const bOffsetX = Math.max(64, spanX * 0.86);
+      pushBaffleFromNormal(lx - bOffsetX, bY, Math.SQRT1_2, Math.SQRT1_2, bHalf);
+      pushBaffleFromNormal(lx + bOffsetX, bY, -Math.SQRT1_2, Math.SQRT1_2, bHalf);
+
+      addBaffleAnnotations();
+      updateHUD();
+      return;
+    }
+
+    // =========================================================================
+    // WAVE 3: Introduce 1 loop(2x) + 1 fork() + 2 refraction baffles + 6 bugs
+    // =========================================================================
+    if (waveNum === 3) {
+      const loopX = lx - Math.max(52, spanX * 0.56);
+      const loopY = topSafe + usableH * 0.62;
+      pushLoop(loopX, loopY);
+
+      const p1x = lx - Math.max(70, spanX * 0.90);
+      const p1y = topSafe + usableH * 0.22;
+      const forkX = lx + Math.max(54, spanX * 0.62);
+      const forkY = topSafe + usableH * 0.30;
+      pushFork(forkX, forkY);
+
+      const in1x = p1x - loopX;
+      const in1y = p1y - loopY;
+      const in1L = Math.hypot(in1x, in1y) || 1;
+      const out1x = forkX - p1x;
+      const out1y = forkY - p1y;
+      const out1L = Math.hypot(out1x, out1y) || 1;
+      let n1x = (out1x / out1L) - (in1x / in1L);
+      let n1y = (out1y / out1L) - (in1y / in1L);
+      const n1L = Math.hypot(n1x, n1y) || 1;
+      n1x /= n1L;
+      n1y /= n1L;
+
+      const bHalf = Math.max(42, Math.min(66, spanX * 0.44));
+      const offset = ballR + capR;
+      pushBaffleFromNormal(p1x - n1x * offset, p1y - n1y * offset, n1x, n1y, bHalf);
+
+      const b2x = lx + Math.max(70, spanX * 0.92);
+      const b2y = topSafe + usableH * 0.66;
+      pushBaffleFromNormal(b2x, b2y, -0.82, -0.57, bHalf * 0.9);
+
+      const midStartX = p1x + (forkX - p1x) * 0.32;
+      const midEndX = p1x + (forkX - p1x) * 0.72;
+      const midY = p1y + (forkY - p1y) * 0.52;
+      pushBug(midStartX, midY - bugR * 1.35);
+      pushBug((midStartX + midEndX) * 0.5, midY);
+      pushBug(midEndX, midY + bugR * 1.35);
+
+      const clusterX = lx + Math.max(34, spanX * 0.40);
+      const clusterY = topSafe + usableH * 0.58;
+      const step = bugR * 2.4;
+      pushBug(clusterX - step * 0.6, clusterY - step * 0.45);
+      pushBug(clusterX + step * 0.35, clusterY);
+      pushBug(clusterX - step * 0.25, clusterY + step * 0.65);
+
+      addBaffleAnnotations();
+      updateHUD();
+      return;
+    }
+
+    // =========================================================================
+    // WAVE 4+: Seeded procedural waves (non-overlapping, clear corners/launcher)
+    // =========================================================================
+    const padX = Math.max(34, W * 0.07);
+    const padTop = Math.max(34, H * 0.08);
+    const safeLauncherY = ly - ballR * 6.5;
+    const isPortrait = H > W * 1.1;
+
+    const difficulty = waveNum - 3;
+    const baffleTargetCount = Math.min(6, 2 + Math.floor(difficulty * 0.75));
+    const minClearance = ballR * 3.8 + capR * 2;
+
+    const templates = [
+      { nx: 0.24, ny: 0.32, ang: -0.95, lenF: 0.20 },
+      { nx: 0.74, ny: 0.30, ang: 0.92, lenF: 0.22 },
+      { nx: 0.56, ny: 0.62, ang: 0.68, lenF: 0.19 },
+      { nx: 0.22, ny: 0.66, ang: 1.05, lenF: 0.18 },
+      { nx: 0.80, ny: 0.68, ang: -0.82, lenF: 0.19 },
+      { nx: 0.48, ny: 0.20, ang: 0.14, lenF: 0.17 },
+      { nx: 0.36, ny: 0.48, ang: -0.32, lenF: 0.16 }
+    ];
+    const indices = templates.map((_, i) => i);
+    for (let i = indices.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+
+    for (let k = 0; k < indices.length && state.baffles.length < baffleTargetCount; k++) {
+      const tpl = templates[indices[k]];
+      const jitterX = (rng() - 0.5) * 0.10;
+      const jitterY = (rng() - 0.5) * 0.08;
+      const cx = Math.max(padX + 20, Math.min(W - padX - 20, (tpl.nx + jitterX) * W));
+      const cy = Math.max(padTop + 20, Math.min(safeLauncherY - 24, (tpl.ny + jitterY) * H));
+
+      const baseLen = (isPortrait ? W : minDim) * (tpl.lenF + (rng() - 0.5) * 0.05);
+      const halfLen = Math.max(28, Math.min(92, baseLen * 0.5));
+      const ang = tpl.ang + (rng() - 0.5) * 0.45;
+
+      const ax = cx - Math.cos(ang) * halfLen;
+      const ay = cy - Math.sin(ang) * halfLen;
+      const bx = cx + Math.cos(ang) * halfLen;
+      const by = cy + Math.sin(ang) * halfLen;
+
+      const wallMargin = ballR * 2.8 + capR;
+      if (
+        ax < wallMargin || ax > W - wallMargin ||
+        bx < wallMargin || bx > W - wallMargin ||
+        ay < wallMargin || ay > safeLauncherY ||
+        by < wallMargin || by > safeLauncherY
+      ) {
+        continue;
+      }
+
+      if (distPointToSegment(lx, ly, ax, ay, bx, by) < ballR * 6.5) continue;
+
+      let overlaps = false;
+      for (const other of state.baffles) {
+        if (distSegmentToSegment(ax, ay, bx, by, other.ax, other.ay, other.bx, other.by) < minClearance) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (overlaps) continue;
+
+      state.baffles.push({
+        id: 'baffle-' + (nextEntityId++),
+        ax, ay, bx, by,
+        r: capR,
+        hitFlash: 0,
+        code: String(state.baffles.length + 1).padStart(2, '0')
+      });
+    }
+
+    function canPlaceCircle(x, y, rad, extraGap = 10) {
+      const m = rad + ballR * 1.5;
+      if (x < m || x > W - m || y < m || y > safeLauncherY) return false;
+      if (Math.hypot(x - lx, y - ly) < ballR * 6.8 + rad) return false;
+
+      for (const b of state.baffles) {
+        if (distPointToSegment(x, y, b.ax, b.ay, b.bx, b.by) < rad + b.r + extraGap) return false;
+      }
+      for (const bug of state.bugs) {
+        if (Math.hypot(x - bug.x, y - bug.y) < rad + bug.r + extraGap) return false;
+      }
+      for (const fk of state.forks) {
+        if (Math.hypot(x - fk.x, y - fk.y) < rad + fk.r + extraGap) return false;
+      }
+      for (const lp of state.loops) {
+        if (Math.hypot(x - lp.x, y - lp.y) < rad + lp.r + extraGap) return false;
+      }
+      return true;
+    }
+
+    const forkCount = Math.min(2, 1 + Math.floor((difficulty - 1) / 3));
+    for (let a = 0; a < 90 && state.forks.length < forkCount; a++) {
+      const fx = W * (0.20 + rng() * 0.60);
+      const fy = H * (0.26 + rng() * 0.36);
+      if (canPlaceCircle(fx, fy, forkR, 14)) pushFork(fx, fy);
+    }
+
+    const loopCount = Math.min(2, 1 + Math.floor(difficulty / 3));
+    for (let a = 0; a < 100 && state.loops.length < loopCount; a++) {
+      const lpx = W * (0.20 + rng() * 0.60);
+      const lpy = H * (0.22 + rng() * 0.42);
+      if (canPlaceCircle(lpx, lpy, loopR, 16)) pushLoop(lpx, lpy);
+    }
+
+    const bugTargetCount = Math.min(11, 5 + difficulty);
+    for (let a = 0; a < 200 && state.bugs.length < bugTargetCount; a++) {
+      const bx = padX + rng() * (W - padX * 2);
+      const by = padTop + rng() * (safeLauncherY - padTop - 10);
+      if (canPlaceCircle(bx, by, bugR, 10)) pushBug(bx, by);
+    }
+
+    if (state.bugs.length === 0) {
+      pushBug(W * 0.5, H * 0.30);
+    }
+
+    addBaffleAnnotations();
+    updateHUD();
+  }
+
+  // =========================================================================
+  // 9. SHOOTING, FORK SPLIT, LOOP BOOST, RECALL & WAVE FLOW
+  // =========================================================================
+  function getEffectiveCombo() {
+    if (state.shotCombo <= 0) return Math.max(1, state.shotMult);
+    return state.shotCombo * state.shotMult;
+  }
+
+  function pushExecToken(token) {
+    state.execChain.push(token);
+    if (state.execChain.length > 8) {
+      state.execChain.shift();
+    }
+  }
+
+  function fireShot(dirX, dirY, powerScale = 1.0) {
+    if (state.phase !== 'AIMING') return;
+    const len = Math.hypot(dirX, dirY);
+    if (len < 1e-6) return;
+    const nx = dirX / len;
+    const ny = dirY / len;
+    const shotSpeed = state.ballSpeed * powerScale;
+
+    state.balls = [{
+      x: state.launcherX,
+      y: state.launcherY,
+      vx: nx * shotSpeed,
+      vy: ny * shotSpeed,
+      speed: shotSpeed,
+      r: state.ballR,
+      trail: [{ x: state.launcherX, y: state.launcherY }],
+      insideLoops: new Set(),
+      loopCooldowns: new Map(),
+      recallStartX: 0,
+      recallStartY: 0
+    }];
+
+    state.phase = 'FLYING';
+    state.idleRemaining = IDLE_RECALL_BASE;
+    state.idleBounceBonusCount = 0;
+    state.shotElapsed = 0;
+    state.graceUsed = false;
+    state.shotCombo = 0;
+    state.shotMult = 1;
+    state.combo = 1;
+    state.execChain = [];
+    state.preview = null;
+    elRecallPill.classList.remove('show');
+
+    if (state.mode === 'PLAYING') {
+      state.shotsFired = (state.shotsFired || 0) + 1;
+      AudioEngine.playLaunch();
+      updateOnboardHint();
+    }
+    updateHUD();
+  }
+
+  function spawnForkBall(parentBall, vx, vy) {
+    if (state.balls.length >= MAX_ACTIVE_BALLS) return;
+    const slen = Math.hypot(vx, vy) || 1;
+    state.balls.push({
+      x: parentBall.x,
+      y: parentBall.y,
+      vx: (vx / slen) * parentBall.speed,
+      vy: (vy / slen) * parentBall.speed,
+      speed: parentBall.speed,
+      r: parentBall.r,
+      trail: [{ x: parentBall.x, y: parentBall.y }],
+      insideLoops: new Set(parentBall.insideLoops),
+      loopCooldowns: new Map(parentBall.loopCooldowns),
+      recallStartX: 0,
+      recallStartY: 0
+    });
+  }
+
+  function triggerMagneticRecall(isManual = false) {
+    if (state.phase !== 'FLYING') return;
+    state.phase = 'RECALLING';
+    state.recallTimer = 0;
+    state.recallDuration = isManual ? MANUAL_RECALL_DURATION : AUTO_RECALL_DURATION;
+    elRecallPill.classList.remove('show');
+
+    for (const b of state.balls) {
+      b.recallStartX = b.x;
+      b.recallStartY = b.y;
+      b.vx = 0;
+      b.vy = 0;
+    }
+    if (state.mode === 'PLAYING') {
+      AudioEngine.playRecall(isManual);
+    }
+  }
+
+  function willHitTargetWithin(lookaheadSec) {
+    for (let i = 0; i < state.balls.length; i++) {
+      const ball = state.balls[i];
+      const dx = ball.vx * lookaheadSec;
+      const dy = ball.vy * lookaheadSec;
+      const hit = findEarliestHit(ball.x, ball.y, dx, dy, ball.r, state, null, ball);
+      if (hit && (hit.type === 'bug' || hit.type === 'fork' || hit.type === 'loop')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function triggerWaveClear() {
+    state.phase = 'WAVE_CLEAR';
+    state.waveClearTimer = WAVE_TRANSITION_SEC;
+    state.balls = [];
+    elRecallPill.classList.remove('show');
+
+    if (state.mode === 'PLAYING') {
+      state.wavesCleared++;
+      state.timeLeft = Math.min(99.9, state.timeLeft + WAVE_TIME_BONUS);
+      state.bonusToastTimer = 1.1;
+      elWaveBanner.classList.add('show');
+      elBonus.classList.add('show');
+      AudioEngine.playWaveClear();
+    }
+    updateHUD();
+  }
+
+  function spawnExplosion(x, y, color, isFork = false) {
+    const shards = [];
+    const shardCount = isFork ? 8 : 11;
+    for (let i = 0; i < shardCount; i++) {
+      const ang = (Math.PI * 2 * i) / shardCount + (Math.random() - 0.5) * 0.35;
+      const spd = 110 + Math.random() * 210;
+      shards.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 4 + Math.random() * 6,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 14,
+        shape: i % 3
+      });
+    }
+
+    state.effects.push({
+      x, y,
+      color,
+      isFork,
+      age: 0,
+      duration: 0.42,
+      maxR: isFork ? state.ballR * 4.4 : state.ballR * 5.2,
+      shards
+    });
+  }
+
+  function spawnLoopWave(x, y, baseR) {
+    state.loopWaves.push({
+      x,
+      y,
+      baseR,
+      age: 0,
+      duration: 0.38
+    });
+  }
+
+  function spawnFloatingText(x, y, text, color) {
+    state.floatingTexts.push({
+      x, y,
+      text,
+      color,
+      age: 0,
+      duration: 0.65
+    });
+  }
+
+  // =========================================================================
+  // 10. PHYSICS STEPPING (STRICT SWEPT CIRCLE CCD + NEW RECALL STATE MACHINE)
+  // =========================================================================
+  function stepPhysics(dt) {
+    if (state.cueStrikeTimer > 0) {
+      state.cueStrikeTimer = Math.max(0, state.cueStrikeTimer - dt);
+    }
+
+    // 1. Update visual effects & floating text even during hitstop/recall
+    for (let i = state.effects.length - 1; i >= 0; i--) {
+      const fx = state.effects[i];
+      fx.age += dt;
+      for (const s of fx.shards) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vx *= Math.pow(0.08, dt);
+        s.vy *= Math.pow(0.08, dt);
+        s.rot += s.vrot * dt;
+      }
+      if (fx.age >= fx.duration) {
+        state.effects.splice(i, 1);
+      }
+    }
+
+    for (let i = state.loopWaves.length - 1; i >= 0; i--) {
+      const lw = state.loopWaves[i];
+      lw.age += dt;
+      if (lw.age >= lw.duration) {
+        state.loopWaves.splice(i, 1);
+      }
+    }
+
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = state.floatingTexts[i];
+      ft.age += dt;
+      ft.y -= 36 * dt;
+      if (ft.age >= ft.duration) {
+        state.floatingTexts.splice(i, 1);
+      }
+    }
+
+    for (const b of state.baffles) {
+      if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt * 6);
+    }
+    for (const bug of state.bugs) {
+      if (bug.alive && bug.popScale < 1) {
+        bug.popScale = Math.min(1, bug.popScale + dt * 7.5);
+      }
+    }
+    for (const fk of state.forks) {
+      fk.pulse += dt * 3.0;
+    }
+    for (const lp of state.loops) {
+      lp.pulse += dt * 2.4;
+      if (lp.flash > 0) lp.flash = Math.max(0, lp.flash - dt * 4.5);
+    }
+
+    if (state.shakeMag > 0) {
+      state.shakeMag = Math.max(0, state.shakeMag - dt * 42);
+    }
+
+    if (state.bonusToastTimer > 0) {
+      state.bonusToastTimer -= dt;
+      if (state.bonusToastTimer <= 0) {
+        elBonus.classList.remove('show');
+      }
+    }
+
+    // 2. Active countdown timer (only in PLAYING mode)
+    if (state.mode === 'PLAYING') {
+      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      if (state.timeLeft <= 0) {
+        enterGameOver();
+        return;
+      }
+    }
+
+    // 3. Hitstop freeze (35ms crisp impact pause)
+    if (state.hitstopTimer > 0) {
+      state.hitstopTimer = Math.max(0, state.hitstopTimer - dt);
+      return;
+    }
+
+    // 4. Wave Clear transition (< 0.5s)
+    if (state.phase === 'WAVE_CLEAR') {
+      state.waveClearTimer -= dt;
+      if (state.waveClearTimer <= 0) {
+        elWaveBanner.classList.remove('show');
+        generateWave(state.wave + 1);
+      }
+      return;
+    }
+
+    // 5. Magnetic Recall (0.14s manual / 0.18s auto snappy return to launcher)
+    if (state.phase === 'RECALLING') {
+      state.recallTimer += dt;
+      const u = Math.min(1, state.recallTimer / state.recallDuration);
+      const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      for (const b of state.balls) {
+        b.x = b.recallStartX + (state.launcherX - b.recallStartX) * ease;
+        b.y = b.recallStartY + (state.launcherY - b.recallStartY) * ease;
+      }
+      if (u >= 1) {
+        state.balls = [];
+        state.phase = 'AIMING';
+        state.shotCombo = 0;
+        state.shotMult = 1;
+        state.combo = 1;
+        state.attractTimer = 0;
+        // Seamless post-recall aim/drag: restore hover or touch drag immediately
+        if (state.mode === 'PLAYING') {
+          if (state.isDragging && state.pointerType !== 'mouse') {
+            updateDragAim(state.dragCurX, state.dragCurY);
+          } else if (state.hasHover && !state.isCharging) {
+            updateMouseAim(state.hoverX, state.hoverY);
+          }
+        }
+        updateHUD();
+      }
+      return;
+    }
+
+    // 6. Attract Mode Autopilot when AIMING
+    if (state.mode === 'ATTRACT' && state.phase === 'AIMING') {
+      stepAttractMode(dt);
+      return;
+    }
+
+    // 7. Flying Balls — Exact Swept Circle CCD sub-stepping
+    if (state.phase !== 'FLYING') return;
+
+    state.shotElapsed += dt;
+    state.idleRemaining -= dt;
+
+    // Show minimal manual-recall hint capsule after 0.6s of flight in PLAYING mode
+    if (state.mode === 'PLAYING' && state.shotElapsed >= RECALL_HINT_DELAY) {
+      elRecallPill.classList.add('show');
+    }
+
+    const currentBallCount = state.balls.length;
+    for (let bi = 0; bi < currentBallCount; bi++) {
+      const ball = state.balls[bi];
+
+      // Tick per-loop re-arm cooldowns
+      for (const [lpId, cd] of ball.loopCooldowns.entries()) {
+        const nextCd = cd - dt;
+        if (nextCd <= 0) ball.loopCooldowns.delete(lpId);
+        else ball.loopCooldowns.set(lpId, nextCd);
+      }
+
+      let rem = 1.0;
+      let iter = 0;
+
+      while (rem > 1e-5 && iter < 10) {
+        iter++;
+        const dx = ball.vx * dt * rem;
+        const dy = ball.vy * dt * rem;
+        const hit = findEarliestHit(ball.x, ball.y, dx, dy, ball.r, state, null, ball);
+
+        if (!hit) {
+          ball.x += dx;
+          ball.y += dy;
+          rem = 0;
+          break;
+        }
+
+        // Case A: Pass-through loop(2x) trigger ring (NO bounce!)
+        if (hit.type === 'loop') {
+          ball.x += dx * hit.t;
+          ball.y += dy * hit.t;
+          const lp = hit.target;
+          ball.insideLoops.add(lp.id);
+          ball.loopCooldowns.set(lp.id, LOOP_REARM_COOLDOWN);
+
+          // Speed up by 1.3x (capped for stability)
+          const maxAllowedSpeed = state.ballSpeed * MAX_SPEED_MULT;
+          ball.speed = Math.min(maxAllowedSpeed, ball.speed * LOOP_SPEED_MULT);
+          const spdNow = Math.hypot(ball.vx, ball.vy) || 1;
+          ball.vx = (ball.vx / spdNow) * ball.speed;
+          ball.vy = (ball.vy / spdNow) * ball.speed;
+
+          // Double current shot multiplier (x2 -> x4 -> ...)
+          state.shotMult = Math.min(MAX_SHOT_MULT, state.shotMult * 2);
+          state.combo = getEffectiveCombo();
+          state.idleRemaining = IDLE_RECALL_BASE;
+          state.graceUsed = false;
+          lp.flash = 1.0;
+
+          pushExecToken('loop(2x)');
+          spawnLoopWave(lp.x, lp.y, lp.r);
+
+          if (state.mode === 'PLAYING') {
+            if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+            AudioEngine.playLoopBoost(state.shotMult);
+            spawnFloatingText(lp.x, lp.y - lp.r - 6, '×' + state.shotMult + ' SPEED', PALETTE.orange);
+          }
+          updateHUD();
+
+          rem *= (1 - hit.t);
+          continue;
+        }
+
+        // Case B: Cobalt fork() node — pass through & split ±18°
+        if (hit.type === 'fork' && hit.target.alive) {
+          ball.x += dx * hit.t;
+          ball.y += dy * hit.t;
+          hit.target.alive = false;
+
+          ball.trail.push({ x: ball.x, y: ball.y });
+          if (ball.trail.length > 26) ball.trail.shift();
+
+          const leftV = rotateVec(ball.vx, ball.vy, -FORK_HALF_ANGLE);
+          const rightV = rotateVec(ball.vx, ball.vy, FORK_HALF_ANGLE);
+          ball.vx = leftV.x;
+          ball.vy = leftV.y;
+          spawnForkBall(ball, rightV.x, rightV.y);
+
+          state.idleRemaining = IDLE_RECALL_BASE;
+          state.graceUsed = false;
+          state.shotCombo++;
+          state.combo = getEffectiveCombo();
+          pushExecToken('fork()');
+
+          if (state.mode === 'PLAYING') {
+            if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+            const pts = 150 * state.combo;
+            state.score += pts;
+            AudioEngine.playForkHit(state.combo);
+            spawnFloatingText(hit.target.x, hit.target.y - 12, 'fork() ×2', PALETTE.cobalt);
+          }
+          spawnExplosion(hit.target.x, hit.target.y, PALETTE.cobalt, true);
+          state.hitstopTimer = HITSTOP_SEC;
+          state.shakeMag = 4.5;
+          updateHUD();
+
+          rem *= (1 - hit.t);
+          continue;
+        }
+
+        // Case C: Solid colliders (wall, baffle, bug)
+        ball.x += dx * hit.t + hit.nx * EPS;
+        ball.y += dy * hit.t + hit.ny * EPS;
+
+        ball.trail.push({ x: ball.x, y: ball.y });
+        if (ball.trail.length > 26) ball.trail.shift();
+
+        const vn = ball.vx * hit.nx + ball.vy * hit.ny;
+        if (vn < 0) {
+          ball.vx -= 2 * vn * hit.nx;
+          ball.vy -= 2 * vn * hit.ny;
+          const spd = Math.hypot(ball.vx, ball.vy) || 1;
+          ball.vx = (ball.vx / spd) * ball.speed;
+          ball.vy = (ball.vy / spd) * ball.speed;
+        }
+
+        if (hit.type === 'bug' && hit.target.alive) {
+          hit.target.alive = false;
+          state.idleRemaining = IDLE_RECALL_BASE;
+          state.graceUsed = false;
+          state.shotCombo++;
+          state.combo = getEffectiveCombo();
+
+          if (state.mode === 'PLAYING') {
+            if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+            const pts = 100 * state.combo;
+            state.score += pts;
+            AudioEngine.playBugHit(state.combo);
+            spawnFloatingText(hit.target.x, hit.target.y - 10, '+' + pts, PALETTE.orange);
+          }
+          spawnExplosion(hit.target.x, hit.target.y, PALETTE.orange, false);
+          state.hitstopTimer = HITSTOP_SEC;
+          state.shakeMag = Math.min(7, 3.2 + Math.min(8, state.combo) * 0.45);
+          updateHUD();
+
+          if (countAliveBugs() === 0) {
+            triggerWaveClear();
+            return;
+          }
+        } else if (hit.type === 'baffle' || hit.type === 'wall') {
+          if (hit.type === 'baffle') hit.target.hitFlash = 1.0;
+          if (state.mode === 'PLAYING') AudioEngine.playWallBounce();
+
+          // Valid bounce grants +0.9s (capped at 4.0s), only for the first 4 bounces
+          if (state.idleBounceBonusCount < MAX_BOUNCE_BONUSES) {
+            state.idleBounceBonusCount++;
+            state.idleRemaining = Math.min(IDLE_RECALL_CAP, state.idleRemaining + BOUNCE_TIME_BONUS);
+          }
+        }
+
+        rem *= (1 - hit.t);
+      }
+
+      // Release loop inside-state once ball exits the ring
+      for (const lp of state.loops) {
+        if (ball.insideLoops.has(lp.id)) {
+          if (Math.hypot(ball.x - lp.x, ball.y - lp.y) > ball.r + lp.r + 2) {
+            ball.insideLoops.delete(lp.id);
+          }
+        }
+      }
+
+      const lastPt = ball.trail[ball.trail.length - 1];
+      if (!lastPt || Math.hypot(ball.x - lastPt.x, ball.y - lastPt.y) > 8) {
+        ball.trail.push({ x: ball.x, y: ball.y });
+        if (ball.trail.length > 26) ball.trail.shift();
+      }
+    }
+
+    // 8. New Recall State Machine Timeout Evaluation
+    if (state.shotElapsed >= SHOT_MAX_DURATION) {
+      triggerMagneticRecall(false);
+    } else if (state.idleRemaining <= 0) {
+      if (!state.graceUsed && willHitTargetWithin(GRACE_LOOKAHEAD_SEC)) {
+        state.idleRemaining = GRACE_EXTENSION_SEC;
+        state.graceUsed = true;
+      } else {
+        triggerMagneticRecall(false);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 11. ATTRACT MODE AUTOPILOT (SCANS CCD FOR BEST RICOCHET + CODE CHAIN)
+  // =========================================================================
+  function pickAttractShot() {
+    let bestScore = -1;
+    let bestDir = { x: 0, y: -1 };
+    const samples = 56;
+
+    for (let i = 0; i < samples; i++) {
+      const ang = -Math.PI + 0.24 + (i / (samples - 1)) * (Math.PI - 0.48);
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang);
+      const sim = computeAimPreview(state.launcherX, state.launcherY, dx, dy, state.ballR, state, 4);
+
+      let score = 0;
+      for (const br of sim.branches) {
+        for (let k = 0; k < br.impacts.length; k++) {
+          const imp = br.impacts[k];
+          if (imp.type === 'bug') score += (12 - k * 1.5);
+          else if (imp.type === 'fork') score += 16;
+          else if (imp.type === 'loop') score += 14;
+          else if (imp.type === 'baffle') score += 1.2;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestDir = { x: dx, y: dy };
+      }
+    }
+    return bestDir;
+  }
+
+  function stepAttractMode(dt) {
+    if (state.attractTimer === 0) {
+      state.attractTargetDir = pickAttractShot();
+      state.attractAimProgress = 0;
+    }
+    state.attractTimer += dt;
+    state.attractAimProgress = Math.min(1, state.attractTimer / 1.05);
+
+    const startAng = -Math.PI * 0.5;
+    const targetAng = Math.atan2(state.attractTargetDir.y, state.attractTargetDir.x);
+    const ease = 1 - Math.pow(1 - state.attractAimProgress, 3);
+    const curAng = startAng + (targetAng - startAng) * ease;
+    const dx = Math.cos(curAng);
+    const dy = Math.sin(curAng);
+
+    state.aimDirX = dx;
+    state.aimDirY = dy;
+    state.preview = computeAimPreview(state.launcherX, state.launcherY, dx, dy, state.ballR, state, 3);
+
+    if (state.attractTimer >= 1.25) {
+      state.attractTimer = 0;
+      fireShot(state.attractTargetDir.x, state.attractTargetDir.y);
+    }
+  }
+
+  // =========================================================================
+  // 12. GAME LIFECYCLE & HUD SYNC
+  // =========================================================================
+  function countAliveBugs() {
+    let n = 0;
+    for (let i = 0; i < state.bugs.length; i++) {
+      if (state.bugs[i].alive) n++;
+    }
+    return n;
+  }
+
+  function formatScore(num) {
+    return String(Math.floor(num)).padStart(6, '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function updateHUD() {
+    const alive = countAliveBugs();
+    elErrors.textContent = String(alive).padStart(2, '0');
+    elTimer.textContent = state.timeLeft.toFixed(1) + 's';
+    elTimer.classList.toggle('urgent', state.mode === 'PLAYING' && state.timeLeft <= 10.0);
+    elCombo.textContent = 'x' + Math.max(1, state.combo);
+    elScore.textContent = formatScore(state.score);
+    elDimWave.textContent = 'WAVE ' + String(state.wave).padStart(2, '0');
+
+    if (state.execChain.length > 0) {
+      const shown = state.execChain.length > 4
+        ? '… → ' + state.execChain.slice(-4).join(' → ')
+        : state.execChain.join(' → ');
+      elDimExec.textContent = 'EXEC: ' + shown;
+      elDimExec.classList.add('active');
+    } else {
+      elDimExec.classList.remove('active');
+      elDimExec.textContent = state.mode === 'ATTRACT'
+        ? 'AUTO-DEMO // AIM TO START'
+        : 'EXEC: READY';
+    }
+  }
+
+  function startNewGame(newSeed = randomSeed()) {
+    AudioEngine.unlock();
+    state.mode = 'PLAYING';
+    state.seed = newSeed >>> 0;
+    state.rng = createRNG(state.seed);
+    state.wave = 1;
+    state.wavesCleared = 0;
+    state.score = 0;
+    state.combo = 1;
+    state.shotCombo = 0;
+    state.shotMult = 1;
+    state.maxCombo = 1;
+    state.execChain = [];
+    state.timeLeft = GAME_DURATION;
+    state.hitstopTimer = 0;
+    state.shakeMag = 0;
+    state.bonusToastTimer = 0;
+    state.shotsFired = 0;
+    state.cueStrikeTimer = 0;
+    state.cueStrikePullPx = 0;
+    state.cuePullPx = 0;
+    state.chargePower = 0.85;
+    state.isCharging = false;
+    state.isDragging = false;
+    state.pointerId = null;
+
+    elWaveBanner.classList.remove('show');
+    elBonus.classList.remove('show');
+    elRecallPill.classList.remove('show');
+    elModal.classList.remove('show');
+
+    generateWave(1);
+    updateOnboardHint();
+    updateHUD();
+  }
+
+  function enterGameOver() {
+    state.mode = 'GAMEOVER';
+    state.isDragging = false;
+    state.aimValid = false;
+    state.preview = null;
+    state.balls = [];
+    elWaveBanner.classList.remove('show');
+    elRecallPill.classList.remove('show');
+    AudioEngine.playGameOver();
+
+    elModalSeed.textContent = 'SEED #' + state.seed.toString(16).toUpperCase().slice(0, 6);
+    elFinalScore.textContent = formatScore(state.score);
+    elFinalWaves.textContent = String(state.wavesCleared);
+    elFinalCombo.textContent = 'x' + state.maxCombo;
+    elModal.classList.add('show');
+    updateOnboardHint();
+    updateHUD();
+  }
+
+  // =========================================================================
+  // 13. POINTER & KEYBOARD CONTROLS (SLINGSHOT + INSTANT MANUAL RECALL)
+  // =========================================================================
+  function getCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    };
+  }
+
+  function clampAimVector(dx, dy) {
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-4) return null;
+    let ux = dx / len;
+    let uy = dy / len;
+    const maxDownY = -0.07;
+    if (uy > maxDownY) {
+      uy = maxDownY;
+      const rem = Math.sqrt(Math.max(0, 1 - uy * uy));
+      ux = (ux >= 0 ? 1 : -1) * rem;
+    }
+    return { x: ux, y: uy };
+  }
+
+  function mapPullToPower(pullPx) {
+    if (pullPx < 10) return 0.85;
+    const clamped = Math.min(120, Math.max(10, pullPx));
+    return 0.45 + ((clamped - 10) / 110) * 0.55;
+  }
+
+  function updateMouseAim(curX, curY) {
+    state.hoverX = curX;
+    state.hoverY = curY;
+    state.hasHover = true;
+
+    const vec = clampAimVector(curX - state.launcherX, curY - state.launcherY);
+    if (!vec) {
+      state.aimValid = false;
+      state.preview = null;
+      return;
+    }
+
+    state.aimValid = true;
+    state.aimDirX = vec.x;
+    state.aimDirY = vec.y;
+    state.chargePower = 0.85;
+    state.cuePullPx = 0;
+    state.preview = computeAimPreview(
+      state.launcherX,
+      state.launcherY,
+      vec.x,
+      vec.y,
+      state.ballR,
+      state,
+      3
+    );
+  }
+
+  function updateDragAim(curX, curY) {
+    state.dragCurX = curX;
+    state.dragCurY = curY;
+
+    const pullX = state.dragStartX - curX;
+    const pullY = state.dragStartY - curY;
+    const pullLen = Math.hypot(pullX, pullY);
+    state.cuePullPx = Math.min(120, pullLen);
+
+    if (pullLen < 12) {
+      state.aimValid = false;
+      state.preview = null;
+      state.chargePower = 0.85;
+      return;
+    }
+
+    const vec = clampAimVector(pullX, pullY);
+    if (!vec) {
+      state.aimValid = false;
+      state.preview = null;
+      return;
+    }
+
+    state.aimValid = true;
+    state.aimDirX = vec.x;
+    state.aimDirY = vec.y;
+    state.chargePower = mapPullToPower(pullLen);
+    state.preview = computeAimPreview(
+      state.launcherX,
+      state.launcherY,
+      vec.x,
+      vec.y,
+      state.ballR,
+      state,
+      3
+    );
+  }
+
+  function updateCueCharge(curX, curY) {
+    state.dragCurX = curX;
+    state.dragCurY = curY;
+    const moveX = curX - state.dragStartX;
+    const moveY = curY - state.dragStartY;
+    const alongBack = -(moveX * state.aimDirX + moveY * state.aimDirY);
+    const rawDist = Math.hypot(moveX, moveY);
+    const pull = alongBack > 0 ? Math.min(120, Math.max(alongBack, rawDist * 0.85)) : 0;
+    state.cuePullPx = pull;
+    state.chargePower = mapPullToPower(pull);
+  }
+
+  function cancelCueCharge() {
+    if (!state.isCharging && !state.isDragging) return;
+    if (state.pointerId !== null && canvas.hasPointerCapture && canvas.hasPointerCapture(state.pointerId)) {
+      try { canvas.releasePointerCapture(state.pointerId); } catch (_) {}
+    }
+    state.isCharging = false;
+    state.isDragging = false;
+    state.pointerId = null;
+    state.cuePullPx = 0;
+    state.chargePower = 0.85;
+    if (state.mode === 'PLAYING' && state.phase === 'AIMING' && state.pointerType === 'mouse' && state.hasHover) {
+      updateMouseAim(state.hoverX, state.hoverY);
+    }
+  }
+
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    cancelCueCharge();
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (state.mode === 'GAMEOVER') return;
+    if (e.button === 2) {
+      e.preventDefault();
+      cancelCueCharge();
+      return;
+    }
+    if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+
+    const pt = getCanvasCoords(e);
+    state.pointerType = e.pointerType || 'mouse';
+    AudioEngine.unlock();
+
+    // Interrupt Attract Mode immediately and enter clean AIMING without firing blind on the dismiss click
+    if (state.mode === 'ATTRACT') {
+      e.preventDefault();
+      startNewGame(randomSeed());
+      if (state.pointerType === 'mouse') {
+        updateMouseAim(pt.x, pt.y);
+      }
+      updateOnboardHint();
+      return;
+    }
+
+    // Manual instant recall during flight after 0.18s guard
+    if (state.phase === 'FLYING') {
+      if (state.shotElapsed >= MANUAL_RECALL_GUARD) {
+        triggerMagneticRecall(true);
+      }
+      return;
+    }
+
+    if (state.phase !== 'AIMING' && state.phase !== 'RECALLING') return;
+
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    state.pointerId = e.pointerId;
+    state.dragStartX = pt.x;
+    state.dragStartY = pt.y;
+    state.dragCurX = pt.x;
+    state.dragCurY = pt.y;
+
+    if (state.pointerType === 'mouse') {
+      if (!state.aimValid) updateMouseAim(pt.x, pt.y);
+      if (!state.aimValid) {
+        state.pointerId = null;
+        return;
+      }
+      state.isCharging = true;
+      state.isDragging = false;
+      state.cuePullPx = 0;
+      state.chargePower = 0.85;
+    } else {
+      state.isDragging = true;
+      state.isCharging = false;
+      state.cuePullPx = 0;
+      state.aimValid = false;
+      state.preview = null;
+    }
+    updateOnboardHint();
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const pt = getCanvasCoords(e);
+    const pType = e.pointerType || 'mouse';
+    state.pointerType = pType;
+
+    if (state.mode !== 'PLAYING' || state.phase !== 'AIMING') {
+      if (pType === 'mouse') {
+        state.hoverX = pt.x;
+        state.hoverY = pt.y;
+        state.hasHover = true;
+      }
+      return;
+    }
+
+    if (state.isCharging && pType === 'mouse' && e.pointerId === state.pointerId) {
+      updateCueCharge(pt.x, pt.y);
+      return;
+    }
+    if (state.isDragging && e.pointerId === state.pointerId) {
+      updateDragAim(pt.x, pt.y);
+      return;
+    }
+    if (pType === 'mouse' && !state.isCharging) {
+      updateMouseAim(pt.x, pt.y);
+    }
+  });
+
+  function finishDrag(e) {
+    if (e.pointerId !== state.pointerId) return;
+    if (canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
+      try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+    }
+    const pt = getCanvasCoords(e);
+    const wasCharging = state.isCharging;
+    const wasDragging = state.isDragging;
+
+    if (wasCharging) updateCueCharge(pt.x, pt.y);
+    else if (wasDragging) updateDragAim(pt.x, pt.y);
+
+    const strikePull = Math.max(18, state.cuePullPx);
+    const powerScale = 0.60 + 0.55 * state.chargePower;
+    state.isCharging = false;
+    state.isDragging = false;
+    state.pointerId = null;
+    state.cuePullPx = 0;
+
+    if ((wasCharging || wasDragging) && state.aimValid && state.phase === 'AIMING' && state.mode === 'PLAYING') {
+      state.cueStrikePullPx = strikePull;
+      state.cueStrikeTimer = 0.06;
+      fireShot(state.aimDirX, state.aimDirY, powerScale);
+    }
+    if (!wasCharging) {
+      state.aimValid = false;
+      state.preview = null;
+    }
+  }
+
+  canvas.addEventListener('pointerup', finishDrag);
+  canvas.addEventListener('pointercancel', (e) => {
+    if (e.pointerId !== state.pointerId) return;
+    cancelCueCharge();
+  });
+
+  btnMute.addEventListener('click', () => {
+    const next = !AudioEngine.isMuted();
+    AudioEngine.setMuted(next);
+    btnMute.textContent = next ? 'SFX: OFF' : 'SFX: ON';
+    btnMute.classList.toggle('muted', next);
+    if (!next) AudioEngine.unlock();
+  });
+
+  btnRestart.addEventListener('click', () => {
+    startNewGame(randomSeed());
+  });
+
+  btnPlayAgain.addEventListener('click', () => {
+    startNewGame(randomSeed());
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (state.isCharging || state.isDragging) {
+        e.preventDefault();
+        cancelCueCharge();
+      }
+      return;
+    }
+    if (e.code === 'KeyR') {
+      e.preventDefault();
+      startNewGame(randomSeed());
+    } else if (e.code === 'Space') {
+      if (state.mode === 'GAMEOVER' || state.mode === 'ATTRACT') {
+        e.preventDefault();
+        startNewGame(randomSeed());
+      } else if (
+        state.mode === 'PLAYING' &&
+        state.phase === 'FLYING' &&
+        state.shotElapsed >= MANUAL_RECALL_GUARD
+      ) {
+        e.preventDefault();
+        triggerMagneticRecall(true);
+      }
+    } else if (e.code === 'KeyM') {
+      btnMute.click();
+    }
+  });
+
+  // =========================================================================
+  // 14. RENDERER (SWISS BAUHAUS ARCHITECTURAL PRINT — ZERO NEON / ZERO GLOW)
+  // =========================================================================
+  function getMonoFont() {
+    return getComputedStyle(document.body).getPropertyValue('--font-mono');
+  }
+
+  function drawArchitecturalGrid() {
+    const W = state.width;
+    const H = state.height;
+
+    if (paperPattern) {
+      ctx.fillStyle = paperPattern;
+    } else {
+      ctx.fillStyle = PALETTE.paper;
+    }
+    ctx.fillRect(0, 0, W, H);
+
+    const step = W < 500 ? 32 : 44;
+    ctx.strokeStyle = PALETTE.gridFine;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = step; x < W; x += step) {
+      const px = Math.round(x) + 0.5;
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, H);
+    }
+    for (let y = step; y < H; y += step) {
+      const py = Math.round(y) + 0.5;
+      ctx.moveTo(0, py);
+      ctx.lineTo(W, py);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = PALETTE.gridMajor;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const midX = Math.round(W * 0.5) + 0.5;
+    const midY = Math.round(H * 0.5) + 0.5;
+    ctx.moveTo(midX, 0);
+    ctx.lineTo(midX, H);
+    ctx.moveTo(0, midY);
+    ctx.lineTo(W, midY);
+    ctx.stroke();
+
+    ctx.strokeStyle = PALETTE.crosshair;
+    ctx.lineWidth = 1.2;
+    const crossPts = [
+      [W * 0.25, H * 0.25],
+      [W * 0.75, H * 0.25],
+      [W * 0.50, H * 0.50],
+      [W * 0.25, H * 0.75],
+      [W * 0.75, H * 0.75],
+      [14, H * 0.50],
+      [W - 14, H * 0.50]
+    ];
+    const arm = 6;
+    ctx.beginPath();
+    for (const [cx, cy] of crossPts) {
+      const x = Math.round(cx) + 0.5;
+      const y = Math.round(cy) + 0.5;
+      ctx.moveTo(x - arm, y);
+      ctx.lineTo(x + arm, y);
+      ctx.moveTo(x, y - arm);
+      ctx.lineTo(x, y + arm);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(20, 20, 20, 0.45)';
+    ctx.font = '700 9px ' + getMonoFont();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    for (const ann of state.annotations) {
+      ctx.fillText(ann.text, ann.x, ann.y);
+    }
+  }
+
+  function drawBaffles() {
+    ctx.lineCap = 'round';
+    for (const b of state.baffles) {
+      ctx.strokeStyle = b.hitFlash > 0.15 ? PALETTE.orange : PALETTE.ink;
+      ctx.lineWidth = b.r * 2;
+      ctx.beginPath();
+      ctx.moveTo(b.ax, b.ay);
+      ctx.lineTo(b.bx, b.by);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(244, 239, 230, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(b.ax, b.ay);
+      ctx.lineTo(b.bx, b.by);
+      ctx.stroke();
+    }
+  }
+
+  function drawBugs() {
+    for (const bug of state.bugs) {
+      if (!bug.alive) continue;
+      const r = bug.r * bug.popScale;
+
+      ctx.fillStyle = PALETTE.orange;
+      ctx.beginPath();
+      ctx.arc(bug.x, bug.y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = PALETTE.paper;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(bug.x, bug.y, r * 0.52, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.beginPath();
+      ctx.arc(bug.x, bug.y, Math.max(1.8, r * 0.14), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawForkNodes() {
+    const mono = getMonoFont();
+    for (const fk of state.forks) {
+      if (!fk.alive) continue;
+      const r = fk.r;
+
+      // Outer dashed architectural orbit ring
+      ctx.save();
+      ctx.translate(fk.x, fk.y);
+      ctx.rotate(fk.pulse * 0.45);
+      ctx.strokeStyle = PALETTE.cobalt;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Solid Cobalt Blue circle
+      ctx.fillStyle = PALETTE.cobalt;
+      ctx.beginPath();
+      ctx.arc(fk.x, fk.y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp inner ink rim
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(fk.x, fk.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Clean "fork()" label inside
+      const fontSize = Math.max(8, Math.round(r * 0.48));
+      ctx.fillStyle = PALETTE.paper;
+      ctx.font = '800 ' + fontSize + 'px ' + mono;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('fork()', fk.x, fk.y + 0.5);
+    }
+  }
+
+  function drawLoopNodes() {
+    const mono = getMonoFont();
+    for (const lp of state.loops) {
+      const r = lp.r;
+      const isFlashing = lp.flash > 0.1;
+
+      // Subtle paper backing so grid lines don't obscure typography
+      ctx.fillStyle = isFlashing ? 'rgba(255, 77, 0, 0.14)' : 'rgba(244, 239, 230, 0.88)';
+      ctx.beginPath();
+      ctx.arc(lp.x, lp.y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer solid concentric ring
+      ctx.strokeStyle = isFlashing ? PALETTE.orange : PALETTE.ink;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(lp.x, lp.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Inner concentric ring (rotating dashed architectural cadence)
+      ctx.save();
+      ctx.translate(lp.x, lp.y);
+      ctx.rotate(-lp.pulse * 0.55);
+      ctx.strokeStyle = isFlashing ? PALETTE.orange : PALETTE.cobalt;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([7, 3]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.74, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Crisp "2x" + "loop" stacked inside
+      const bigSize = Math.max(9.5, Math.round(r * 0.52));
+      const smallSize = Math.max(6.5, Math.round(r * 0.30));
+      ctx.fillStyle = isFlashing ? PALETTE.orange : PALETTE.ink;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 ' + bigSize + 'px ' + mono;
+      ctx.fillText('2x', lp.x, lp.y - r * 0.14);
+      ctx.font = '800 ' + smallSize + 'px ' + mono;
+      ctx.fillStyle = isFlashing ? PALETTE.orange : PALETTE.cobalt;
+      ctx.fillText('loop', lp.x, lp.y + r * 0.34);
+    }
+  }
+
+  function drawAimPreview() {
+    if (!state.preview || !state.preview.branches || state.preview.branches.length === 0) return;
+
+    ctx.save();
+    for (const branch of state.preview.branches) {
+      // Draw each trajectory segment
+      for (const seg of branch.segments) {
+        const strokeColor = seg.boosted
+          ? PALETTE.guideBoost
+          : (branch.isForkChild ? PALETTE.guideFork : PALETTE.guideLine);
+
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = seg.boosted ? 2.0 : (branch.isForkChild ? 1.6 : 1.6);
+        ctx.setLineDash(branch.isForkChild ? [6, 4] : [7, 4, 2, 4]);
+        ctx.beginPath();
+        ctx.moveTo(seg.x0, seg.y0);
+        ctx.lineTo(seg.x1, seg.y1);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Midpoint directional arrowhead
+        const segLen = Math.hypot(seg.x1 - seg.x0, seg.y1 - seg.y0);
+        if (segLen >= 40) {
+          const mx = (seg.x0 + seg.x1) * 0.5;
+          const my = (seg.y0 + seg.y1) * 0.5;
+          const ang = Math.atan2(seg.y1 - seg.y0, seg.x1 - seg.x0);
+          ctx.save();
+          ctx.translate(mx, my);
+          ctx.rotate(ang);
+          ctx.fillStyle = strokeColor;
+          ctx.beginPath();
+          ctx.moveTo(5, 0);
+          ctx.lineTo(-4, -3.5);
+          ctx.lineTo(-4, 3.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Draw impact ghost circles & target reticles
+      for (const imp of branch.impacts) {
+        const isTarget = imp.type === 'bug' || imp.type === 'fork' || imp.type === 'loop';
+        const ringColor = imp.type === 'bug'
+          ? PALETTE.orange
+          : (imp.type === 'fork'
+            ? PALETTE.cobalt
+            : (imp.type === 'loop' ? PALETTE.orange : PALETTE.ink));
+
+        if (imp.type !== 'loop') {
+          ctx.strokeStyle = ringColor;
+          ctx.lineWidth = isTarget ? 2.1 : 1.4;
+          ctx.beginPath();
+          ctx.arc(imp.x, imp.y, state.ballR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = ringColor;
+          ctx.beginPath();
+          ctx.arc(imp.x, imp.y, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (isTarget && imp.target) {
+          ctx.strokeStyle = ringColor;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc(imp.target.x, imp.target.y, imp.target.r + 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawSlingshotWidget() {
+    const isAiming = state.mode === 'PLAYING' && state.phase === 'AIMING';
+    const isStriking = state.cueStrikeTimer > 0;
+    if (!isAiming && !isStriking) return;
+    if (!state.aimValid && !isStriking) return;
+    if (isAiming && !(state.hasHover || state.isCharging || state.isDragging)) return;
+
+    const lx = state.launcherX;
+    const ly = state.launcherY;
+    const dirX = state.aimDirX;
+    const dirY = state.aimDirY;
+    const ballR = state.ballR;
+
+    // 1. Bauhaus Billiards Cue Stick travel (idle / pull-back / 60ms forward strike)
+    const maxVisualPull = Math.min(64, Math.max(36, (state.height - ly) * 0.42));
+    let tipGap = ballR + 10;
+
+    if (isStriking) {
+      const strikeT = 1 - (state.cueStrikeTimer / 0.06);
+      const eased = 1 - Math.pow(1 - Math.min(1, Math.max(0, strikeT)), 3);
+      const startGap = ballR + 10 + Math.min(maxVisualPull, (state.cueStrikePullPx || 18) * 0.52);
+      tipGap = startGap + ((ballR + 1.5) - startGap) * eased;
+    } else if (state.isCharging || state.isDragging) {
+      tipGap = ballR + 10 + Math.min(maxVisualPull, state.cuePullPx * 0.52);
+    }
+
+    const cueLen = Math.min(92, Math.max(66, (state.height - ly) * 0.68));
+    const angle = Math.atan2(dirY, dirX);
+
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(angle);
+
+    const xTip = -tipGap;
+    const xEnd = xTip - cueLen;
+    const halfTip = 2.4;
+    const halfButt = 5.2;
+
+    // Main cue shaft (matte ink geometric trapezoid)
+    ctx.fillStyle = PALETTE.ink;
+    ctx.beginPath();
+    ctx.moveTo(xTip, -halfTip);
+    ctx.lineTo(xEnd, -halfButt);
+    ctx.lineTo(xEnd, halfButt);
+    ctx.lineTo(xTip, halfTip);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cobalt grip segment (rear 34%)
+    const gripStart = xEnd + cueLen * 0.34;
+    const halfGrip = halfTip + (halfButt - halfTip) * 0.66;
+    ctx.fillStyle = PALETTE.cobalt;
+    ctx.beginPath();
+    ctx.moveTo(gripStart, -halfGrip);
+    ctx.lineTo(xEnd + 5, -(halfButt - 0.15));
+    ctx.lineTo(xEnd + 5, (halfButt - 0.15));
+    ctx.lineTo(gripStart, halfGrip);
+    ctx.closePath();
+    ctx.fill();
+
+    // Orange ferrule + paper cue tip
+    ctx.fillStyle = PALETTE.orange;
+    ctx.fillRect(xTip - 11, -halfTip - 0.4, 7, (halfTip + 0.4) * 2);
+    ctx.fillStyle = PALETTE.paper;
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(xTip - 4, -halfTip, 4, halfTip * 2);
+    ctx.strokeRect(xTip - 4, -halfTip, 4, halfTip * 2);
+    ctx.restore();
+
+    // 2. Bauhaus PWR bar & percentage while pulling back
+    if (isAiming && (state.isCharging || state.isDragging)) {
+      const pct = Math.round(state.chargePower * 100);
+      const barW = 54;
+      const barH = 7;
+      const placeLeft = dirX > 0.35 && lx - (ballR + barW + 24) > 12;
+      const gx = placeLeft ? (lx - ballR - barW - 18) : Math.min(state.width - barW - 12, lx + ballR + 18);
+      const gy = Math.min(state.height - 34, ly - 10);
+
+      ctx.save();
+      ctx.font = '800 10px ' + getMonoFont();
+      ctx.textBaseline = 'bottom';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText('PWR ' + pct + '%', gx, gy - 3);
+
+      ctx.fillStyle = PALETTE.paper;
+      ctx.fillRect(gx, gy, barW, barH);
+      ctx.fillStyle = pct >= 80 ? PALETTE.orange : PALETTE.cobalt;
+      ctx.fillRect(gx + 1, gy + 1, Math.max(0, (barW - 2) * ((pct - 45) / 55)), barH - 2);
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(gx, gy, barW, barH);
+      ctx.restore();
+    }
+  }
+
+  function updateOnboardHint() {
+    if (!elOnboardHint) return;
+    const isCoarsePointer =
+      window.innerWidth <= 640 ||
+      state.pointerType === 'touch' ||
+      state.pointerType === 'pen' ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+    elOnboardHint.textContent = isCoarsePointer
+      ? 'DRAG BACK TO AIM · RELEASE TO SHOOT'
+      : 'AIM WITH MOUSE · PULL CUE TO SHOOT · RIGHT-CLICK CANCEL';
+
+    const shouldShow =
+      state.mode === 'ATTRACT' ||
+      (state.mode === 'PLAYING' &&
+        state.wave === 1 &&
+        (state.shotsFired || 0) === 0 &&
+        state.phase === 'AIMING');
+
+    elOnboardHint.classList.toggle('is-hidden', !shouldShow);
+  }
+
+  function drawLauncher() {
+    const lx = state.launcherX;
+    const ly = state.launcherY;
+
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(lx, ly, state.ballR + 7, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(lx - state.ballR - 13, ly);
+    ctx.lineTo(lx - state.ballR - 4, ly);
+    ctx.moveTo(lx + state.ballR + 4, ly);
+    ctx.lineTo(lx + state.ballR + 13, ly);
+    ctx.stroke();
+
+    // Dynamic idle recall arc around launcher while flying
+    if (state.phase === 'FLYING') {
+      const remFrac = Math.max(0, Math.min(1, state.idleRemaining / IDLE_RECALL_CAP));
+      ctx.strokeStyle = state.idleRemaining <= 0.85 ? PALETTE.orange : PALETTE.cobalt;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(lx, ly, state.ballR + 11, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * remFrac);
+      ctx.stroke();
+    }
+
+    if (state.phase === 'AIMING') {
+      drawBall(lx, ly, state.ballR, false);
+    }
+  }
+
+  function drawBall(x, y, r, isBoosted) {
+    ctx.fillStyle = PALETTE.cobalt;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isBoosted) {
+      ctx.strokeStyle = PALETTE.orange;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = PALETTE.paper;
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(2.2, r * 0.2), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawBallsAndTrails() {
+    for (const ball of state.balls) {
+      const isBoosted = ball.speed > state.ballSpeed * 1.05;
+      if (ball.trail.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = state.phase === 'RECALLING'
+          ? 'rgba(0, 82, 255, 0.55)'
+          : (isBoosted ? 'rgba(255, 77, 0, 0.55)' : 'rgba(20, 20, 20, 0.35)');
+        ctx.lineWidth = state.phase === 'RECALLING' ? 2 : (isBoosted ? 2.1 : 1.5);
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(ball.trail[0].x, ball.trail[0].y);
+        for (let i = 1; i < ball.trail.length; i++) {
+          ctx.lineTo(ball.trail[i].x, ball.trail[i].y);
+        }
+        ctx.lineTo(ball.x, ball.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawBall(ball.x, ball.y, ball.r, isBoosted);
+    }
+  }
+
+  function drawEffects() {
+    // Expanding concentric ring waves for loop(2x) triggers
+    for (const lw of state.loopWaves) {
+      const u = Math.min(1, lw.age / lw.duration);
+      const alpha = 1 - u;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      for (let k = 0; k < 2; k++) {
+        const ringR = lw.baseR * (1 + u * (1.8 - k * 0.45));
+        ctx.strokeStyle = k === 0 ? PALETTE.orange : PALETTE.cobalt;
+        ctx.lineWidth = k === 0 ? 2.6 * (1 - u * 0.5) : 1.6;
+        ctx.beginPath();
+        ctx.arc(lw.x, lw.y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    for (const fx of state.effects) {
+      const u = Math.min(1, fx.age / fx.duration);
+      const alpha = 1 - u;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      ctx.strokeStyle = fx.color;
+      for (let k = 0; k < 3; k++) {
+        const ringR = fx.maxR * (0.28 + u * 0.72) * (1 - k * 0.22);
+        if (ringR <= 1) continue;
+        ctx.lineWidth = k === 0 ? 2.4 : 1.4;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const ticks = 16;
+      const innerR = fx.maxR * (0.35 + u * 0.45);
+      const outerR = innerR + 10 * (1 - u * 0.5);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let t = 0; t < ticks; t++) {
+        const a = (Math.PI * 2 * t) / ticks;
+        ctx.moveTo(fx.x + Math.cos(a) * innerR, fx.y + Math.sin(a) * innerR);
+        ctx.lineTo(fx.x + Math.cos(a) * outerR, fx.y + Math.sin(a) * outerR);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = fx.color;
+      for (const s of fx.shards) {
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.rot);
+        const sz = s.size * (1 - u * 0.4);
+        ctx.beginPath();
+        if (s.shape === 0) {
+          ctx.moveTo(0, -sz);
+          ctx.lineTo(sz * 0.85, sz * 0.7);
+          ctx.lineTo(-sz * 0.85, sz * 0.7);
+          ctx.closePath();
+        } else if (s.shape === 1) {
+          ctx.rect(-sz * 0.6, -sz * 0.6, sz * 1.2, sz * 1.2);
+        } else {
+          ctx.moveTo(-sz, 0);
+          ctx.lineTo(sz, -sz * 0.5);
+          ctx.lineTo(sz * 0.4, sz * 0.8);
+          ctx.closePath();
+        }
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    ctx.font = '900 13px ' + getMonoFont();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const ft of state.floatingTexts) {
+      const u = Math.min(1, ft.age / ft.duration);
+      ctx.save();
+      ctx.globalAlpha = 1 - u;
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    if (state.shakeMag > 0.1) {
+      const sx = (Math.random() - 0.5) * 2 * state.shakeMag;
+      const sy = (Math.random() - 0.5) * 2 * state.shakeMag;
+      ctx.translate(sx, sy);
+    }
+
+    drawArchitecturalGrid();
+    drawLoopNodes();
+    drawBaffles();
+    drawForkNodes();
+    drawBugs();
+    drawAimPreview();
+    drawLauncher();
+    drawBallsAndTrails();
+    drawEffects();
+    drawSlingshotWidget();
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 15. MAIN LOOP & INIT
+  // =========================================================================
+  let lastTime = 0;
+
+  function loop(ts) {
+    if (!lastTime) lastTime = ts;
+    const rawDt = (ts - lastTime) / 1000;
+    lastTime = ts;
+    const dt = Math.min(0.033, Math.max(0.001, rawDt));
+
+    if (state.mode !== 'GAMEOVER') {
+      stepPhysics(dt);
+      if (state.mode === 'PLAYING') {
+        elTimer.textContent = state.timeLeft.toFixed(1) + 's';
+        elTimer.classList.toggle('urgent', state.timeLeft <= 10.0);
+      }
+    }
+
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      computeMetrics();
+      if (state.mode === 'ATTRACT') {
+        state.rng = createRNG(state.seed);
+        generateWave(state.wave);
+      } else if (state.mode === 'PLAYING' && state.phase === 'AIMING') {
+        generateWave(state.wave);
+      }
+      updateOnboardHint();
+    }, 120);
+  });
+
+  function init() {
+    computeMetrics();
+    paperPattern = createPaperPattern(ctx);
+    state.seed = randomSeed();
+    state.rng = createRNG(state.seed);
+    state.mode = 'ATTRACT';
+    generateWave(1);
+    updateOnboardHint();
+    requestAnimationFrame(loop);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
