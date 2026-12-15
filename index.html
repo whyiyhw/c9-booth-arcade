@@ -351,33 +351,7 @@
     height: 100%;
   }
 
-  /* Minimal Swiss manual-recall hint capsule */
-  .recall-pill {
-    position: absolute;
-    bottom: 7px;
-    left: 50%;
-    transform: translateX(-50%) translateY(6px);
-    background: var(--ink);
-    color: var(--paper);
-    border: 1.5px solid var(--ink);
-    border-radius: 999px;
-    padding: 3px 12px;
-    font-family: var(--font-mono);
-    font-size: clamp(9px, 0.95vw, 11px);
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    z-index: 6;
-    transition: opacity 0.14s ease, transform 0.14s ease;
-  }
-  .recall-pill.show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-
-  /* Minimal single-line onboarding subtitle (first-session.md) */
+  /* Minimal single-line onboarding / phase subtitle */
   .onboard-sub {
     position: absolute;
     left: 50%;
@@ -644,11 +618,6 @@
     #dim-exec {
       max-width: 74%;
     }
-    .recall-pill {
-      font-size: 8.5px;
-      padding: 3px 10px;
-      bottom: 6px;
-    }
     .onboard-sub {
       bottom: max(8px, env(safe-area-inset-bottom, 0px));
       padding: 5px 10px;
@@ -671,7 +640,7 @@
       <!-- SWISS TOP HUD -->
       <header class="hud" aria-label="Game HUD">
         <div class="hud-errors">
-          <div class="errors-num" id="hud-errors">04</div>
+          <div class="errors-num" id="hud-errors">05</div>
           <div class="errors-label">BUGS LEFT</div>
         </div>
 
@@ -709,10 +678,7 @@
       <main class="stage-wrap" id="stage-wrap">
         <canvas id="game"></canvas>
 
-        <!-- MANUAL RECALL HINT CAPSULE -->
-        <div class="recall-pill" id="recall-pill">CLICK / SPACE TO RECALL</div>
-
-        <!-- SINGLE-LINE ONBOARDING SUBTITLE -->
+        <!-- SINGLE-LINE ONBOARDING / PHASE SUBTITLE -->
         <div class="onboard-sub" id="onboard-hint" role="status" aria-live="polite">
           AIM WITH MOUSE · PULL CUE TO SHOOT · RIGHT-CLICK CANCEL
         </div>
@@ -776,29 +742,25 @@
   const GAME_DURATION = 60.0;
   const WAVE_TIME_BONUS = 3.0;
 
-  // New Recall State Machine Constants
-  const IDLE_RECALL_BASE = 3.2;       // Initial & target-hit reset idle timeout
-  const IDLE_RECALL_CAP = 4.0;        // Max idle timeout after bounce extensions
-  const BOUNCE_TIME_BONUS = 0.9;      // +0.9s per valid wall/baffle bounce
-  const MAX_BOUNCE_BONUSES = 4;       // Only first 4 bounces grant +0.9s
-  const GRACE_LOOKAHEAD_SEC = 0.12;   // 120ms ray check before auto-recall
-  const GRACE_EXTENSION_SEC = 0.35;   // +0.35s grace when target is imminent
-  const SHOT_MAX_DURATION = 7.0;      // Hard cap per shot
-  const MANUAL_RECALL_GUARD = 0.18;   // 0.18s post-launch guard before manual recall
-  const MANUAL_RECALL_DURATION = 0.14;// 0.14s ultra-snappy magnetic recall
-  const AUTO_RECALL_DURATION = 0.18;  // Auto magnetic recall duration
-  const RECALL_HINT_DELAY = 0.6;      // Show bottom recall capsule after 0.6s flight
+  // Multi-Ball Cascade & Catcher Paddle Constants
+  const MAX_ACTIVE_BALLS = 14;
+  const MANUAL_RESET_GUARD = 0.25;              // Prevents accidental immediate Space reset
+  const FORK_SPREAD_ANGLE = (24 * Math.PI) / 180; // 3-way split: -24°, 0°, +24°
+  const BUG_SPAWN_MIN_ANGLE = (26 * Math.PI) / 180;
+  const BUG_SPAWN_MAX_ANGLE = (38 * Math.PI) / 180;
+  const PADDLE_MAX_BOUNCE_ANGLE = (58 * Math.PI) / 180;
+  const ANTI_STALL_BOUNCE_LIMIT = 6;            // 6 wall/baffle-only bounces -> deflect 4° down
+  const ANTI_STALL_DOWN_RAD = (4 * Math.PI) / 180;
+  const GRAVITY_BIAS = 22;                      // Subtle downward pull (px/s^2) keeping balls in play
 
   // Code Node Constants
-  const FORK_HALF_ANGLE = (18 * Math.PI) / 180; // ±18° split
-  const LOOP_SPEED_MULT = 1.3;                  // 1.3x speed boost
+  const LOOP_SPEED_MULT = 1.3;                  // 1.3x speed boost per loop(2x) pass
   const MAX_SPEED_MULT = 2.2;                   // Stability cap on stacked speed
   const MAX_SHOT_MULT = 16;                     // Cap on stacked loop(2x) multiplier
   const LOOP_REARM_COOLDOWN = 0.25;             // Prevents double-trigger on same pass
 
-  const WAVE_TRANSITION_SEC = 0.42;   // < 0.5s seamless wave clear
-  const HITSTOP_SEC = 0.035;          // 35ms crisp impact freeze
-  const MAX_ACTIVE_BALLS = 8;
+  const WAVE_TRANSITION_SEC = 0.42;             // < 0.5s seamless wave clear
+  const HITSTOP_SEC = 0.032;                    // Crisp impact freeze
   const WALL_CAPSULE_R = 14;
   const EPS = 0.05;
 
@@ -885,12 +847,68 @@
       const base = 185 + Math.random() * 35;
       osc.frequency.setValueAtTime(base, now);
       osc.frequency.exponentialRampToValueAtTime(88, now + 0.032);
-      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.setValueAtTime(0.085, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
       osc.connect(gain);
       gain.connect(c.destination);
       osc.start(now);
       osc.stop(now + 0.04);
+    }
+
+    function playPaddleHit(rel = 0) {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const pitchShift = 1 + Math.abs(rel) * 0.22;
+
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(260 * pitchShift, now);
+      osc.frequency.exponentialRampToValueAtTime(420 * pitchShift, now + 0.045);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    }
+
+    function playBallLost() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.exponentialRampToValueAtTime(92, now + 0.11);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+
+    function playReset() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      [330, 220].forEach((f, idx) => {
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'sawtooth';
+        const t0 = now + idx * 0.055;
+        osc.frequency.setValueAtTime(f, t0);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.72, t0 + 0.07);
+        gain.gain.setValueAtTime(0.08, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.085);
+      });
     }
 
     function playBugHit(combo) {
@@ -904,7 +922,7 @@
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, now);
       osc.frequency.exponentialRampToValueAtTime(freq * 1.015, now + 0.11);
-      gain.gain.setValueAtTime(0.19, now);
+      gain.gain.setValueAtTime(0.18, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
       osc.connect(gain);
       gain.connect(c.destination);
@@ -916,7 +934,7 @@
       osc2.type = 'square';
       osc2.frequency.setValueAtTime(freq * 2, now);
       osc2.frequency.exponentialRampToValueAtTime(freq * 0.5, now + 0.025);
-      gain2.gain.setValueAtTime(0.06, now);
+      gain2.gain.setValueAtTime(0.055, now);
       gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
       osc2.connect(gain2);
       gain2.connect(c.destination);
@@ -929,17 +947,17 @@
       if (!c) return;
       const now = c.currentTime;
       const freq = PENTATONIC[Math.min(Math.max(0, combo - 1), PENTATONIC.length - 1)];
-      [1, 1.5].forEach((mult, idx) => {
+      [1, 1.25, 1.5].forEach((mult, idx) => {
         const osc = c.createOscillator();
         const gain = c.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq * mult, now + idx * 0.025);
-        gain.gain.setValueAtTime(0.14, now + idx * 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.025 + 0.16);
+        osc.frequency.setValueAtTime(freq * mult, now + idx * 0.022);
+        gain.gain.setValueAtTime(0.13, now + idx * 0.022);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.022 + 0.15);
         osc.connect(gain);
         gain.connect(c.destination);
-        osc.start(now + idx * 0.025);
-        osc.stop(now + idx * 0.025 + 0.17);
+        osc.start(now + idx * 0.022);
+        osc.stop(now + idx * 0.022 + 0.16);
       });
     }
 
@@ -949,12 +967,11 @@
       const now = c.currentTime;
       const stepIdx = Math.min(4, Math.max(0, Math.round(Math.log2(Math.max(2, mult))) - 1));
       const baseFreq = PENTATONIC[3 + stepIdx];
-      // Crisp ascending two-note arpeggio chime
       [1, 1.25, 1.5].forEach((ratio, idx) => {
         const osc = c.createOscillator();
         const gain = c.createGain();
         osc.type = 'triangle';
-        const t0 = now + idx * 0.032;
+        const t0 = now + idx * 0.03;
         osc.frequency.setValueAtTime(baseFreq * ratio, t0);
         osc.frequency.exponentialRampToValueAtTime(baseFreq * ratio * 1.06, t0 + 0.09);
         gain.gain.setValueAtTime(0.14, t0);
@@ -964,24 +981,6 @@
         osc.start(t0);
         osc.stop(t0 + 0.13);
       });
-    }
-
-    function playRecall(isManual = false) {
-      const c = ensureCtx();
-      if (!c) return;
-      const now = c.currentTime;
-      const osc = c.createOscillator();
-      const gain = c.createGain();
-      osc.type = 'sine';
-      const dur = isManual ? 0.11 : 0.16;
-      osc.frequency.setValueAtTime(isManual ? 340 : 280, now);
-      osc.frequency.exponentialRampToValueAtTime(isManual ? 860 : 740, now + dur);
-      gain.gain.setValueAtTime(0.09, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.02);
-      osc.connect(gain);
-      gain.connect(c.destination);
-      osc.start(now);
-      osc.stop(now + dur + 0.03);
     }
 
     function playWaveClear() {
@@ -1024,8 +1023,8 @@
 
     return {
       unlock, setMuted, isMuted,
-      playLaunch, playWallBounce, playBugHit, playForkHit,
-      playLoopBoost, playRecall, playWaveClear, playGameOver
+      playLaunch, playWallBounce, playPaddleHit, playBallLost, playReset,
+      playBugHit, playForkHit, playLoopBoost, playWaveClear, playGameOver
     };
   })();
 
@@ -1162,12 +1161,13 @@
 
   /**
    * Finds the earliest collision/trigger across ALL world entities:
-   * walls, baffles, orange bugs, fork() nodes, and loop(2x) trigger rings.
+   * top/left/right walls, catcher paddle capsule, baffles, orange bugs,
+   * fork() nodes, and loop(2x) trigger rings.
    */
   function findEarliestHit(px, py, dx, dy, ballR, world, ignoredIds, ballRef) {
     let best = null;
 
-    // 1. Boundary Wall Capsules
+    // 1. Boundary Wall Capsules (top, left, right only — bottom is open void!)
     for (let i = 0; i < world.walls.length; i++) {
       const w = world.walls[i];
       const hit = sweepCircleVsCapsule(px, py, dx, dy, ballR, w.ax, w.ay, w.bx, w.by, w.r);
@@ -1176,7 +1176,16 @@
       }
     }
 
-    // 2. Baffle Capsules
+    // 2. Movable Bottom Catcher Paddle Capsule (active during FLYING)
+    if (world.paddle && world.paddle.active && !(ignoredIds && ignoredIds.has(world.paddle.id))) {
+      const p = world.paddle;
+      const hit = sweepCircleVsCapsule(px, py, dx, dy, ballR, p.ax, p.ay, p.bx, p.by, p.r);
+      if (hit && (!best || hit.t < best.t)) {
+        best = { ...hit, type: 'paddle', target: p };
+      }
+    }
+
+    // 3. Baffle Capsules
     for (let i = 0; i < world.baffles.length; i++) {
       const b = world.baffles[i];
       const hit = sweepCircleVsCapsule(px, py, dx, dy, ballR, b.ax, b.ay, b.bx, b.by, b.r);
@@ -1185,7 +1194,7 @@
       }
     }
 
-    // 3. Orange Bug Circles
+    // 4. Orange Bug Circles
     for (let i = 0; i < world.bugs.length; i++) {
       const bug = world.bugs[i];
       if (!bug.alive) continue;
@@ -1196,7 +1205,7 @@
       }
     }
 
-    // 4. Cobalt fork() Nodes
+    // 5. Cobalt fork() Nodes
     for (let i = 0; i < world.forks.length; i++) {
       const fk = world.forks[i];
       if (!fk.alive) continue;
@@ -1207,7 +1216,7 @@
       }
     }
 
-    // 5. Concentric loop(2x) Pass-Through Trigger Rings
+    // 6. Concentric loop(2x) Pass-Through Trigger Rings
     for (let i = 0; i < world.loops.length; i++) {
       const lp = world.loops[i];
       if (ignoredIds && ignoredIds.has(lp.id)) continue;
@@ -1226,12 +1235,12 @@
 
   /**
    * Exact Swept Circle CCD Trajectory Preview.
-   * Supports pass-through loop(2x) triggers AND dual ±18° fork() preview branches!
+   * Supports pass-through loop(2x) triggers AND 3-way fork() preview branches!
    */
   function computeAimPreview(startX, startY, dirX, dirY, ballR, world, maxBounces = 3) {
     const branches = [];
     const maxRayLen = Math.hypot(world.width, world.height) * 1.8;
-    const MAX_BRANCHES = 5;
+    const MAX_BRANCHES = 7;
 
     function traceBranch(sx, sy, vx0, vy0, bouncesLeft, baseIgnored, isForkChild, boostedStart) {
       if (branches.length >= MAX_BRANCHES) return;
@@ -1259,6 +1268,14 @@
         const dy = vy * maxRayLen;
         const hit = findEarliestHit(cx, cy, dx, dy, ballR, world, ignoredIds, null);
         if (!hit) {
+          // Clip ray cleanly at bottom void boundary if heading downward
+          if (dy > 1e-6 && cy < world.height) {
+            const tBot = (world.height - cy) / dy;
+            if (tBot > 0 && tBot < 1) {
+              segments.push({ x0: cx, y0: cy, x1: cx + dx * tBot, y1: world.height, boosted });
+              break;
+            }
+          }
           segments.push({ x0: cx, y0: cy, x1: cx + dx, y1: cy + dy, boosted });
           break;
         }
@@ -1276,7 +1293,6 @@
         });
 
         if (hit.type === 'loop') {
-          // Pass-through trigger: no bounce, boost following segments
           ignoredIds.add(hit.target.id);
           boosted = true;
           cx = hx + vx * EPS;
@@ -1285,12 +1301,13 @@
         }
 
         if (hit.type === 'fork') {
-          // Split into two ±18° forked preview branches from exact contact point
+          // Split into 3 forked preview branches (-24°, 0°, +24°)
           ignoredIds.add(hit.target.id);
-          const childBounces = Math.max(2, bouncesLeft - 1);
-          const leftDir = rotateVec(vx, vy, -FORK_HALF_ANGLE);
-          const rightDir = rotateVec(vx, vy, FORK_HALF_ANGLE);
+          const childBounces = Math.max(1, bouncesLeft - 1);
+          const leftDir = rotateVec(vx, vy, -FORK_SPREAD_ANGLE);
+          const rightDir = rotateVec(vx, vy, FORK_SPREAD_ANGLE);
           traceBranch(hx, hy, leftDir.x, leftDir.y, childBounces, ignoredIds, true, boosted);
+          traceBranch(hx, hy, vx, vy, childBounces, ignoredIds, true, boosted);
           traceBranch(hx, hy, rightDir.x, rightDir.y, childBounces, ignoredIds, true, boosted);
           break;
         }
@@ -1299,7 +1316,6 @@
           ignoredIds.add(hit.target.id);
         }
 
-        // Solid bounce reflection (wall, baffle, bug)
         const vn = vx * hit.nx + vy * hit.ny;
         if (vn < 0) {
           vx = vx - 2 * vn * hit.nx;
@@ -1397,7 +1413,6 @@
   const elScore = document.getElementById('hud-score');
   const elDimWave = document.getElementById('dim-wave');
   const elDimExec = document.getElementById('dim-exec');
-  const elRecallPill = document.getElementById('recall-pill');
   const elOnboardHint = document.getElementById('onboard-hint');
   const elWaveBanner = document.getElementById('wave-banner');
   const elModal = document.getElementById('modal-gameover');
@@ -1412,9 +1427,11 @@
   let paperPattern = null;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
+  const keysHeld = { left: false, right: false };
+
   const state = {
     mode: 'ATTRACT',       // 'ATTRACT' | 'PLAYING' | 'GAMEOVER'
-    phase: 'AIMING',       // 'AIMING' | 'FLYING' | 'RECALLING' | 'WAVE_CLEAR'
+    phase: 'AIMING',       // 'AIMING' | 'FLYING' | 'WAVE_CLEAR'
     seed: randomSeed(),
     rng: null,
     wave: 1,
@@ -1426,14 +1443,7 @@
     maxCombo: 1,
     execChain: [],
     timeLeft: GAME_DURATION,
-
-    // New Recall State Machine fields
-    idleRemaining: IDLE_RECALL_BASE,
-    idleBounceBonusCount: 0,
     shotElapsed: 0,
-    graceUsed: false,
-    recallTimer: 0,
-    recallDuration: AUTO_RECALL_DURATION,
 
     waveClearTimer: 0,
     hitstopTimer: 0,
@@ -1446,7 +1456,25 @@
     ballR: 13,
     ballSpeed: 900,
     launcherX: 400,
-    launcherY: 444,
+    launcherY: 380,
+    paddleY: 432,
+    bottomVoidY: 516,
+
+    // Movable Catcher Paddle (Swiss Bauhaus Capsule)
+    paddle: {
+      id: 'catcher-paddle',
+      active: false,
+      x: 400,
+      targetX: 400,
+      y: 432,
+      halfW: 68,   // Total visual width ~ 136px
+      r: 11,       // Capsule end-cap radius
+      ax: 343,
+      ay: 432,
+      bx: 457,
+      by: 432,
+      hitFlash: 0
+    },
 
     // World entities (strictly Circle + Capsule)
     walls: [],
@@ -1460,9 +1488,10 @@
     floatingTexts: [],
     annotations: [],
 
-    // Pointer aiming
+    // Pointer aiming & paddle sliding
     isDragging: false,
     isCharging: false,
+    isSlidingPaddle: false,
     pointerId: null,
     pointerType: 'mouse',
     dragStartX: 0,
@@ -1491,18 +1520,31 @@
   let nextEntityId = 1;
 
   // =========================================================================
-  // 7. ARENA SIZING & BOUNDARY WALL CAPSULES
+  // 7. ARENA SIZING, 3-WALL CAPSULES & CATCHER PADDLE GEOMETRY
   // =========================================================================
   function buildWallCapsules() {
     const W = state.width;
     const H = state.height;
     const r = WALL_CAPSULE_R;
+    // Top, Left, Right walls only — Bottom is open void guarded by Catcher Paddle!
     state.walls = [
-      { id: 'wall-top',    ax: -r,    ay: -r,    bx: W + r, by: -r,    r },
-      { id: 'wall-bottom', ax: -r,    ay: H + r, bx: W + r, by: H + r, r },
-      { id: 'wall-left',   ax: -r,    ay: -r,    bx: -r,    by: H + r, r },
-      { id: 'wall-right',  ax: W + r, ay: -r,    bx: W + r, by: H + r, r }
+      { id: 'wall-top',   ax: -r,    ay: -r, bx: W + r, by: -r,    r },
+      { id: 'wall-left',  ax: -r,    ay: -r, bx: -r,    by: H + r, r },
+      { id: 'wall-right', ax: W + r, ay: -r, bx: W + r, by: H + r, r }
     ];
+  }
+
+  function syncPaddleCapsule(newX) {
+    const p = state.paddle;
+    const minX = p.halfW + 6;
+    const maxX = Math.max(minX, state.width - p.halfW - 6);
+    p.x = Math.max(minX, Math.min(maxX, newX));
+    p.y = state.paddleY;
+    const innerHalf = Math.max(12, p.halfW - p.r);
+    p.ax = p.x - innerHalf;
+    p.ay = p.y;
+    p.bx = p.x + innerHalf;
+    p.by = p.y;
   }
 
   function computeMetrics() {
@@ -1515,11 +1557,26 @@
     canvas.height = Math.floor(state.height * dpr);
 
     const minDim = Math.min(state.width, state.height);
-    state.ballR = Math.max(9.5, Math.min(14.5, minDim * 0.025));
-    state.ballSpeed = Math.max(760, Math.min(1260, Math.hypot(state.width, state.height) * 1.12));
+    state.ballR = Math.max(9.5, Math.min(14.0, minDim * 0.024));
+    state.ballSpeed = Math.max(760, Math.min(1220, Math.hypot(state.width, state.height) * 1.08));
     state.launcherX = state.width * 0.5;
-    // Raise launcher so full Bauhaus cue stick + pull-back travel stay inside canvas
-    state.launcherY = state.height - Math.max(115, state.ballR * 7.5);
+
+    // Catcher paddle sits cleanly above the single-line bottom subtitle
+    state.paddleY = state.height - Math.max(66, state.ballR * 4.8);
+    state.bottomVoidY = state.height + state.ballR * 1.3;
+    // Launcher sits slightly above paddle so full cue stick stays visible & launch never clips paddle
+    state.launcherY = Math.min(
+      state.paddleY - state.ballR * 3.0 - 14,
+      state.height - Math.max(115, state.ballR * 7.5)
+    );
+
+    const p = state.paddle;
+    p.halfW = state.width <= 460
+      ? Math.max(54, Math.min(64, state.width * 0.165))
+      : 68; // ~136px total width on desktop
+    p.r = Math.max(10, Math.min(11.5, state.ballR * 0.85));
+    p.targetX = state.launcherX;
+    syncPaddleCapsule(p.active ? p.x : state.launcherX);
 
     buildWallCapsules();
   }
@@ -1539,16 +1596,16 @@
     state.floatingTexts = [];
     state.annotations = [];
     state.phase = 'AIMING';
-    state.idleRemaining = IDLE_RECALL_BASE;
-    state.idleBounceBonusCount = 0;
     state.shotElapsed = 0;
-    state.graceUsed = false;
     state.shotCombo = 0;
     state.shotMult = 1;
     state.combo = 1;
     state.execChain = [];
     state.preview = null;
-    elRecallPill.classList.remove('show');
+    state.paddle.active = false;
+    state.paddle.hitFlash = 0;
+    state.paddle.targetX = state.launcherX;
+    syncPaddleCapsule(state.launcherX);
 
     const rng = state.rng;
     const W = state.width;
@@ -1559,15 +1616,15 @@
     const ballR = state.ballR;
 
     const capR = Math.max(6.5, Math.min(10.5, minDim * 0.017));
-    const bugR = Math.max(12, Math.min(18, minDim * 0.032));
+    const bugR = Math.max(12, Math.min(17.5, minDim * 0.031));
     const forkR = Math.max(17, Math.min(23, minDim * 0.040));
     const loopR = Math.max(18, Math.min(25, minDim * 0.044));
 
     const topSafe = Math.max(38, H * 0.08);
-    const sideSafe = Math.max(28, bugR + ballR * 1.6);
-    const bottomSafe = ly - Math.max(100, ballR * 7.5);
-    const usableH = Math.max(160, bottomSafe - topSafe);
-    const spanX = Math.min((W * 0.5) - sideSafe - 14, usableH * 0.44);
+    const sideSafe = Math.max(26, bugR + ballR * 1.5);
+    const bottomSafe = ly - Math.max(92, ballR * 6.8);
+    const usableH = Math.max(150, bottomSafe - topSafe);
+    const spanX = Math.min((W * 0.5) - sideSafe - 12, usableH * 0.44);
 
     function pushBaffleFromNormal(cx, cy, nx, ny, halfLen) {
       const tx = -ny;
@@ -1616,17 +1673,14 @@
       });
     }
 
-    function addBaffleAnnotations() {
-      // Intentionally omitted: keep playfield clean per HUD-Read audit
-    }
-
     // =========================================================================
-    // WAVE 1: 1 angled baffle + 3 compact orange bugs, NO fork(), NO loop(2x)
-    // Invariant: 0-deg straight-up shot hits 0 bugs; bank shot clears all 3!
+    // WAVE 1: 1 angled baffle + 5 compact orange bugs, NO fork(), NO loop(2x)
+    // Invariant: 0-deg straight-up shot hits 0 bugs; bank shot triggers
+    //            instant multi-ball cascade across the 5-bug cluster!
     // =========================================================================
     if (waveNum === 1) {
       const halfLen = Math.max(44, Math.min(72, spanX * 0.46));
-      const px = Math.max(sideSafe + halfLen * 0.9 + capR + ballR, lx - Math.max(64, spanX * 0.86));
+      const px = Math.max(sideSafe + halfLen * 0.9 + capR + ballR, lx - Math.max(62, spanX * 0.86));
       const py = topSafe + usableH * 0.36;
 
       const inDx = px - lx;
@@ -1635,9 +1689,11 @@
       const inX = inDx / inLen;
       const inY = inDy / inLen;
 
-      const outAngle = 0.14;
+      const outAngle = 0.12;
       const outX = Math.cos(outAngle);
       const outY = Math.sin(outAngle);
+      const perpX = -outY;
+      const perpY = outX;
 
       let nx = outX - inX;
       let ny = outY - inY;
@@ -1648,34 +1704,47 @@
       const surfaceOffset = ballR + capR;
       pushBaffleFromNormal(px - nx * surfaceOffset, py - ny * surfaceOffset, nx, ny, halfLen);
 
+      // Compact 5-bug chevron cluster strictly right of center (0° vertical misses all 5)
       const minRightX = lx + ballR + bugR + 20;
-      const maxRightX = W - sideSafe - bugR * 0.4;
-      const spacing = Math.min(bugR * 2.55, Math.max(bugR * 2.15, (maxRightX - minRightX) * 0.44));
-      const startX = Math.min(minRightX + bugR * 0.25, maxRightX - spacing * 2 * outX);
+      const maxRightX = W - sideSafe - bugR * 0.5;
+      const stepS = Math.min(bugR * 2.45, Math.max(bugR * 2.15, (maxRightX - minRightX) * 0.38));
+      const spreadP = bugR * 1.24;
+      const startX = Math.min(minRightX + bugR * 0.25, Math.max(minRightX, maxRightX - stepS * 2 * outX));
       const s0 = (startX - px) / outX;
 
-      for (let i = 0; i < 3; i++) {
-        const s = s0 + i * spacing;
-        pushBug(px + outX * s, py + outY * s);
+      const offsets = [
+        [0, 0],
+        [stepS, -spreadP],
+        [stepS, spreadP],
+        [stepS * 2, -spreadP * 1.05],
+        [stepS * 2, spreadP * 1.05]
+      ];
+      for (let i = 0; i < offsets.length; i++) {
+        const s = s0 + offsets[i][0];
+        const pOff = offsets[i][1];
+        const bx = Math.max(minRightX, Math.min(W - sideSafe, px + outX * s + perpX * pOff));
+        const by = Math.max(topSafe + bugR, Math.min(bottomSafe - bugR, py + outY * s + perpY * pOff));
+        pushBug(bx, by);
       }
 
+      updateOnboardHint();
       updateHUD();
       return;
     }
 
     // =========================================================================
-    // WAVE 2: Introduce 1 cobalt fork() + 2 symmetric baffles + 4 clustered bugs
+    // WAVE 2: Introduce 1 cobalt fork() (3-way) + 2 symmetric baffles + 6 bugs
     // =========================================================================
     if (waveNum === 2) {
       const forkX = lx;
-      const forkY = topSafe + usableH * 0.50;
+      const forkY = topSafe + usableH * 0.54;
       pushFork(forkX, forkY);
 
-      const splitAngle = 0.59;
+      const splitAngle = 0.56;
       const dx = Math.sin(splitAngle);
       const dy = -Math.cos(splitAngle);
-      const d1 = Math.min(spanX * 0.62, usableH * 0.26);
-      const d2 = d1 + bugR * 2.55;
+      const d1 = Math.min(spanX * 0.60, usableH * 0.24);
+      const d2 = d1 + bugR * 2.45;
 
       for (const sign of [-1, 1]) {
         pushBug(
@@ -1687,6 +1756,9 @@
           Math.max(topSafe + bugR, forkY + dy * d2)
         );
       }
+      // Two center bugs directly along the 0° middle fork branch
+      pushBug(forkX, Math.max(topSafe + bugR, forkY - d1 * 1.12));
+      pushBug(forkX, Math.max(topSafe + bugR, forkY - d2 * 1.10));
 
       const bHalf = Math.max(38, Math.min(64, spanX * 0.42));
       const bY = topSafe + usableH * 0.14;
@@ -1694,13 +1766,13 @@
       pushBaffleFromNormal(lx - bOffsetX, bY, Math.SQRT1_2, Math.SQRT1_2, bHalf);
       pushBaffleFromNormal(lx + bOffsetX, bY, -Math.SQRT1_2, Math.SQRT1_2, bHalf);
 
-      addBaffleAnnotations();
+      updateOnboardHint();
       updateHUD();
       return;
     }
 
     // =========================================================================
-    // WAVE 3: Introduce 1 loop(2x) + 1 fork() + 2 refraction baffles + 6 bugs
+    // WAVE 3: Introduce 1 loop(2x) + 1 fork() + 2 refraction baffles + 7 bugs
     // =========================================================================
     if (waveNum === 3) {
       const loopX = lx - Math.max(52, spanX * 0.56);
@@ -1733,21 +1805,22 @@
       const b2y = topSafe + usableH * 0.66;
       pushBaffleFromNormal(b2x, b2y, -0.82, -0.57, bHalf * 0.9);
 
-      const midStartX = p1x + (forkX - p1x) * 0.32;
+      const midStartX = p1x + (forkX - p1x) * 0.30;
       const midEndX = p1x + (forkX - p1x) * 0.72;
       const midY = p1y + (forkY - p1y) * 0.52;
       pushBug(midStartX, midY - bugR * 1.35);
       pushBug((midStartX + midEndX) * 0.5, midY);
       pushBug(midEndX, midY + bugR * 1.35);
 
-      const clusterX = lx + Math.max(34, spanX * 0.40);
+      const clusterX = lx + Math.max(32, spanX * 0.38);
       const clusterY = topSafe + usableH * 0.58;
-      const step = bugR * 2.4;
-      pushBug(clusterX - step * 0.6, clusterY - step * 0.45);
-      pushBug(clusterX + step * 0.35, clusterY);
+      const step = bugR * 2.35;
+      pushBug(clusterX - step * 0.65, clusterY - step * 0.45);
+      pushBug(clusterX + step * 0.35, clusterY - step * 0.15);
       pushBug(clusterX - step * 0.25, clusterY + step * 0.65);
+      pushBug(clusterX + step * 0.65, clusterY + step * 0.75);
 
-      addBaffleAnnotations();
+      updateOnboardHint();
       updateHUD();
       return;
     }
@@ -1757,7 +1830,7 @@
     // =========================================================================
     const padX = Math.max(34, W * 0.07);
     const padTop = Math.max(34, H * 0.08);
-    const safeLauncherY = ly - ballR * 6.5;
+    const safeLauncherY = ly - ballR * 6.2;
     const isPortrait = H > W * 1.1;
 
     const difficulty = waveNum - 3;
@@ -1828,7 +1901,7 @@
     function canPlaceCircle(x, y, rad, extraGap = 10) {
       const m = rad + ballR * 1.5;
       if (x < m || x > W - m || y < m || y > safeLauncherY) return false;
-      if (Math.hypot(x - lx, y - ly) < ballR * 6.8 + rad) return false;
+      if (Math.hypot(x - lx, y - ly) < ballR * 6.5 + rad) return false;
 
       for (const b of state.baffles) {
         if (distPointToSegment(x, y, b.ax, b.ay, b.bx, b.by) < rad + b.r + extraGap) return false;
@@ -1859,8 +1932,8 @@
       if (canPlaceCircle(lpx, lpy, loopR, 16)) pushLoop(lpx, lpy);
     }
 
-    const bugTargetCount = Math.min(11, 5 + difficulty);
-    for (let a = 0; a < 200 && state.bugs.length < bugTargetCount; a++) {
+    const bugTargetCount = Math.min(13, 6 + difficulty);
+    for (let a = 0; a < 220 && state.bugs.length < bugTargetCount; a++) {
       const bx = padX + rng() * (W - padX * 2);
       const by = padTop + rng() * (safeLauncherY - padTop - 10);
       if (canPlaceCircle(bx, by, bugR, 10)) pushBug(bx, by);
@@ -1870,12 +1943,12 @@
       pushBug(W * 0.5, H * 0.30);
     }
 
-    addBaffleAnnotations();
+    updateOnboardHint();
     updateHUD();
   }
 
   // =========================================================================
-  // 9. SHOOTING, FORK SPLIT, LOOP BOOST, RECALL & WAVE FLOW
+  // 9. SHOOTING, MULTI-BALL SPAWN, FORK(x3), LOOP BOOST & RESET FLOW
   // =========================================================================
   function getEffectiveCombo() {
     if (state.shotCombo <= 0) return Math.max(1, state.shotMult);
@@ -1889,6 +1962,24 @@
     }
   }
 
+  function createBall(x, y, vx, vy, speed, r, insideLoops, loopCooldowns) {
+    const slen = Math.hypot(vx, vy) || 1;
+    const clampedX = Math.max(r + 2, Math.min(state.width - r - 2, x));
+    const clampedY = Math.max(r + 2, Math.min(state.paddleY - state.paddle.r - r - 4, y));
+    return {
+      x: clampedX,
+      y: clampedY,
+      vx: (vx / slen) * speed,
+      vy: (vy / slen) * speed,
+      speed,
+      r,
+      trail: [{ x: clampedX, y: clampedY }],
+      insideLoops: insideLoops ? new Set(insideLoops) : new Set(),
+      loopCooldowns: loopCooldowns ? new Map(loopCooldowns) : new Map(),
+      wallOnlyBounces: 0
+    };
+  }
+
   function fireShot(dirX, dirY, powerScale = 1.0) {
     if (state.phase !== 'AIMING') return;
     const len = Math.hypot(dirX, dirY);
@@ -1897,94 +1988,83 @@
     const ny = dirY / len;
     const shotSpeed = state.ballSpeed * powerScale;
 
-    state.balls = [{
-      x: state.launcherX,
-      y: state.launcherY,
-      vx: nx * shotSpeed,
-      vy: ny * shotSpeed,
-      speed: shotSpeed,
-      r: state.ballR,
-      trail: [{ x: state.launcherX, y: state.launcherY }],
-      insideLoops: new Set(),
-      loopCooldowns: new Map(),
-      recallStartX: 0,
-      recallStartY: 0
-    }];
+    state.balls = [
+      createBall(state.launcherX, state.launcherY, nx, ny, shotSpeed, state.ballR, null, null)
+    ];
 
     state.phase = 'FLYING';
-    state.idleRemaining = IDLE_RECALL_BASE;
-    state.idleBounceBonusCount = 0;
     state.shotElapsed = 0;
-    state.graceUsed = false;
     state.shotCombo = 0;
     state.shotMult = 1;
     state.combo = 1;
     state.execChain = [];
     state.preview = null;
-    elRecallPill.classList.remove('show');
+
+    // Activate Swiss Catcher Paddle at bottom immediately on launch
+    state.paddle.active = true;
+    state.paddle.hitFlash = 0;
+    const initialPaddleX = (state.mode === 'PLAYING' && state.hasHover)
+      ? state.hoverX
+      : state.launcherX;
+    state.paddle.targetX = initialPaddleX;
+    syncPaddleCapsule(initialPaddleX);
 
     if (state.mode === 'PLAYING') {
       state.shotsFired = (state.shotsFired || 0) + 1;
       AudioEngine.playLaunch();
-      updateOnboardHint();
     }
+    updateOnboardHint();
     updateHUD();
   }
 
-  function spawnForkBall(parentBall, vx, vy) {
-    if (state.balls.length >= MAX_ACTIVE_BALLS) return;
-    const slen = Math.hypot(vx, vy) || 1;
-    state.balls.push({
-      x: parentBall.x,
-      y: parentBall.y,
-      vx: (vx / slen) * parentBall.speed,
-      vy: (vy / slen) * parentBall.speed,
-      speed: parentBall.speed,
-      r: parentBall.r,
-      trail: [{ x: parentBall.x, y: parentBall.y }],
-      insideLoops: new Set(parentBall.insideLoops),
-      loopCooldowns: new Map(parentBall.loopCooldowns),
-      recallStartX: 0,
-      recallStartY: 0
-    });
+  function spawnExtraBall(originX, originY, vx, vy, parentBall) {
+    if (state.balls.length >= MAX_ACTIVE_BALLS) return false;
+    state.balls.push(
+      createBall(
+        originX,
+        originY,
+        vx,
+        vy,
+        parentBall.speed,
+        parentBall.r,
+        parentBall.insideLoops,
+        parentBall.loopCooldowns
+      )
+    );
+    return true;
   }
 
-  function triggerMagneticRecall(isManual = false) {
-    if (state.phase !== 'FLYING') return;
-    state.phase = 'RECALLING';
-    state.recallTimer = 0;
-    state.recallDuration = isManual ? MANUAL_RECALL_DURATION : AUTO_RECALL_DURATION;
-    elRecallPill.classList.remove('show');
+  function returnToAiming(isManualReset = false) {
+    state.balls = [];
+    state.phase = 'AIMING';
+    state.paddle.active = false;
+    state.paddle.hitFlash = 0;
+    state.isSlidingPaddle = false;
+    state.shotElapsed = 0;
+    state.shotCombo = 0;
+    state.shotMult = 1;
+    state.combo = 1;
+    state.execChain = [];
+    state.attractTimer = 0;
 
-    for (const b of state.balls) {
-      b.recallStartX = b.x;
-      b.recallStartY = b.y;
-      b.vx = 0;
-      b.vy = 0;
+    if (isManualReset && state.mode === 'PLAYING') {
+      AudioEngine.playReset();
+      spawnFloatingText(state.launcherX, state.launcherY - 26, 'RESET · COMBO x1', PALETTE.ink);
     }
-    if (state.mode === 'PLAYING') {
-      AudioEngine.playRecall(isManual);
-    }
-  }
 
-  function willHitTargetWithin(lookaheadSec) {
-    for (let i = 0; i < state.balls.length; i++) {
-      const ball = state.balls[i];
-      const dx = ball.vx * lookaheadSec;
-      const dy = ball.vy * lookaheadSec;
-      const hit = findEarliestHit(ball.x, ball.y, dx, dy, ball.r, state, null, ball);
-      if (hit && (hit.type === 'bug' || hit.type === 'fork' || hit.type === 'loop')) {
-        return true;
-      }
+    if (state.mode === 'PLAYING' && state.hasHover && state.pointerType === 'mouse' && !state.isCharging) {
+      updateMouseAim(state.hoverX, state.hoverY);
     }
-    return false;
+    updateOnboardHint();
+    updateHUD();
   }
 
   function triggerWaveClear() {
     state.phase = 'WAVE_CLEAR';
     state.waveClearTimer = WAVE_TRANSITION_SEC;
     state.balls = [];
-    elRecallPill.classList.remove('show');
+    state.paddle.active = false;
+    state.isSlidingPaddle = false;
 
     if (state.mode === 'PLAYING') {
       state.wavesCleared++;
@@ -1994,12 +2074,45 @@
       elBonus.classList.add('show');
       AudioEngine.playWaveClear();
     }
+    updateOnboardHint();
     updateHUD();
+  }
+
+  function applyPaddleBounce(ball, hitX) {
+    const p = state.paddle;
+    const rel = Math.max(-1, Math.min(1, (hitX - p.x) / p.halfW));
+    const bounceAngle = -Math.PI * 0.5 + rel * PADDLE_MAX_BOUNCE_ANGLE;
+    const minSpeed = state.ballSpeed * 0.92;
+    ball.speed = Math.max(ball.speed, minSpeed);
+    ball.vx = Math.cos(bounceAngle) * ball.speed;
+    ball.vy = Math.sin(bounceAngle) * ball.speed;
+    ball.y = Math.min(ball.y, p.y - p.r - ball.r - EPS);
+    ball.wallOnlyBounces = 0;
+    p.hitFlash = 1.0;
+
+    if (state.mode === 'PLAYING') {
+      AudioEngine.playPaddleHit(rel);
+    }
+  }
+
+  function deflectBallDownward(ball, angleRad) {
+    // Rotate velocity vector toward +Y (downward) by angleRad while preserving speed
+    const spd = Math.hypot(ball.vx, ball.vy) || ball.speed;
+    const curAng = Math.atan2(ball.vy, ball.vx);
+    const targetDown = Math.PI * 0.5;
+    let diff = targetDown - curAng;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+
+    const step = Math.sign(diff || 1) * Math.min(Math.abs(diff), angleRad);
+    const nextAng = curAng + step;
+    ball.vx = Math.cos(nextAng) * spd;
+    ball.vy = Math.sin(nextAng) * spd;
   }
 
   function spawnExplosion(x, y, color, isFork = false) {
     const shards = [];
-    const shardCount = isFork ? 8 : 11;
+    const shardCount = isFork ? 9 : 11;
     for (let i = 0; i < shardCount; i++) {
       const ang = (Math.PI * 2 * i) / shardCount + (Math.random() - 0.5) * 0.35;
       const spd = 110 + Math.random() * 210;
@@ -2046,14 +2159,69 @@
   }
 
   // =========================================================================
-  // 10. PHYSICS STEPPING (STRICT SWEPT CIRCLE CCD + NEW RECALL STATE MACHINE)
+  // 10. PHYSICS STEPPING (SWEPT CIRCLE CCD + CATCHER PADDLE + ANTI-STALL)
   // =========================================================================
+  function updateCatcherPaddle(dt) {
+    const p = state.paddle;
+    if (!p.active) return;
+
+    if (p.hitFlash > 0) {
+      p.hitFlash = Math.max(0, p.hitFlash - dt * 7);
+    }
+
+    if (state.mode === 'ATTRACT') {
+      // Attract AI tracks the lowest / soonest-falling ball
+      let targetBall = null;
+      let bestScore = -Infinity;
+      for (let i = 0; i < state.balls.length; i++) {
+        const b = state.balls[i];
+        const fallingBonus = b.vy > 0 ? 1000 : 0;
+        const urgency = fallingBonus + b.y;
+        if (urgency > bestScore) {
+          bestScore = urgency;
+          targetBall = b;
+        }
+      }
+      if (targetBall) {
+        // Subtle lead prediction toward paddle height
+        let desiredX = targetBall.x;
+        if (targetBall.vy > 40 && targetBall.y < p.y) {
+          const tReach = Math.min(0.32, (p.y - targetBall.y) / targetBall.vy);
+          desiredX = targetBall.x + targetBall.vx * tReach * 0.65;
+        }
+        // Slight offset for interesting bank-shot angles
+        desiredX += Math.sin(state.shotElapsed * 2.1) * (p.halfW * 0.28);
+        const maxAutoSpeed = Math.max(540, state.width * 1.15);
+        const diff = desiredX - p.x;
+        const step = Math.sign(diff) * Math.min(Math.abs(diff), maxAutoSpeed * dt);
+        syncPaddleCapsule(p.x + step);
+      }
+    } else if (state.mode === 'PLAYING') {
+      const kbDir = (keysHeld.right ? 1 : 0) - (keysHeld.left ? 1 : 0);
+      if (kbDir !== 0) {
+        const kbSpeed = Math.max(580, state.width * 1.05);
+        p.targetX = p.x + kbDir * kbSpeed * dt;
+      }
+      syncPaddleCapsule(p.targetX);
+    }
+
+    // Prevent fast lateral paddle sweeps from tunneling through any overlapping ball
+    for (let i = 0; i < state.balls.length; i++) {
+      const ball = state.balls[i];
+      if (distPointToSegment(ball.x, ball.y, p.ax, p.ay, p.bx, p.by) < ball.r + p.r) {
+        if (ball.y <= p.y + p.r * 0.55) {
+          applyPaddleBounce(ball, ball.x);
+        }
+      }
+    }
+  }
+
   function stepPhysics(dt) {
     if (state.cueStrikeTimer > 0) {
       state.cueStrikeTimer = Math.max(0, state.cueStrikeTimer - dt);
     }
 
-    // 1. Update visual effects & floating text even during hitstop/recall
+    // 1. Update visual effects & floating text even during hitstop
     for (let i = state.effects.length - 1; i >= 0; i--) {
       const fx = state.effects[i];
       fx.age += dt;
@@ -2122,7 +2290,7 @@
       }
     }
 
-    // 3. Hitstop freeze (35ms crisp impact pause)
+    // 3. Hitstop freeze (crisp impact pause)
     if (state.hitstopTimer > 0) {
       state.hitstopTimer = Math.max(0, state.hitstopTimer - dt);
       return;
@@ -2138,55 +2306,27 @@
       return;
     }
 
-    // 5. Magnetic Recall (0.14s manual / 0.18s auto snappy return to launcher)
-    if (state.phase === 'RECALLING') {
-      state.recallTimer += dt;
-      const u = Math.min(1, state.recallTimer / state.recallDuration);
-      const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-      for (const b of state.balls) {
-        b.x = b.recallStartX + (state.launcherX - b.recallStartX) * ease;
-        b.y = b.recallStartY + (state.launcherY - b.recallStartY) * ease;
-      }
-      if (u >= 1) {
-        state.balls = [];
-        state.phase = 'AIMING';
-        state.shotCombo = 0;
-        state.shotMult = 1;
-        state.combo = 1;
-        state.attractTimer = 0;
-        // Seamless post-recall aim/drag: restore hover or touch drag immediately
-        if (state.mode === 'PLAYING') {
-          if (state.isDragging && state.pointerType !== 'mouse') {
-            updateDragAim(state.dragCurX, state.dragCurY);
-          } else if (state.hasHover && !state.isCharging) {
-            updateMouseAim(state.hoverX, state.hoverY);
-          }
-        }
-        updateHUD();
-      }
-      return;
-    }
-
-    // 6. Attract Mode Autopilot when AIMING
+    // 5. Attract Mode Autopilot when AIMING
     if (state.mode === 'ATTRACT' && state.phase === 'AIMING') {
       stepAttractMode(dt);
       return;
     }
 
-    // 7. Flying Balls — Exact Swept Circle CCD sub-stepping
+    // 6. Flying Multi-Balls + Catcher Paddle — Exact Swept Circle CCD
     if (state.phase !== 'FLYING') return;
 
     state.shotElapsed += dt;
-    state.idleRemaining -= dt;
-
-    // Show minimal manual-recall hint capsule after 0.6s of flight in PLAYING mode
-    if (state.mode === 'PLAYING' && state.shotElapsed >= RECALL_HINT_DELAY) {
-      elRecallPill.classList.add('show');
-    }
+    updateCatcherPaddle(dt);
 
     const currentBallCount = state.balls.length;
     for (let bi = 0; bi < currentBallCount; bi++) {
       const ball = state.balls[bi];
+
+      // Subtle downward gravity bias so balls naturally arc back to the catcher paddle
+      ball.vy += GRAVITY_BIAS * dt;
+      const gLen = Math.hypot(ball.vx, ball.vy) || 1;
+      ball.vx = (ball.vx / gLen) * ball.speed;
+      ball.vy = (ball.vy / gLen) * ball.speed;
 
       // Tick per-loop re-arm cooldowns
       for (const [lpId, cd] of ball.loopCooldowns.entries()) {
@@ -2218,19 +2358,16 @@
           const lp = hit.target;
           ball.insideLoops.add(lp.id);
           ball.loopCooldowns.set(lp.id, LOOP_REARM_COOLDOWN);
+          ball.wallOnlyBounces = 0;
 
-          // Speed up by 1.3x (capped for stability)
           const maxAllowedSpeed = state.ballSpeed * MAX_SPEED_MULT;
           ball.speed = Math.min(maxAllowedSpeed, ball.speed * LOOP_SPEED_MULT);
           const spdNow = Math.hypot(ball.vx, ball.vy) || 1;
           ball.vx = (ball.vx / spdNow) * ball.speed;
           ball.vy = (ball.vy / spdNow) * ball.speed;
 
-          // Double current shot multiplier (x2 -> x4 -> ...)
           state.shotMult = Math.min(MAX_SHOT_MULT, state.shotMult * 2);
           state.combo = getEffectiveCombo();
-          state.idleRemaining = IDLE_RECALL_BASE;
-          state.graceUsed = false;
           lp.flash = 1.0;
 
           pushExecToken('loop(2x)');
@@ -2247,49 +2384,66 @@
           continue;
         }
 
-        // Case B: Cobalt fork() node — pass through & split ±18°
+        // Case B: Cobalt fork() node — burst into 3 split balls (-24°, 0°, +24°)
         if (hit.type === 'fork' && hit.target.alive) {
           ball.x += dx * hit.t;
           ball.y += dy * hit.t;
           hit.target.alive = false;
+          ball.wallOnlyBounces = 0;
 
           ball.trail.push({ x: ball.x, y: ball.y });
-          if (ball.trail.length > 26) ball.trail.shift();
+          if (ball.trail.length > 24) ball.trail.shift();
 
-          const leftV = rotateVec(ball.vx, ball.vy, -FORK_HALF_ANGLE);
-          const rightV = rotateVec(ball.vx, ball.vy, FORK_HALF_ANGLE);
-          ball.vx = leftV.x;
-          ball.vy = leftV.y;
-          spawnForkBall(ball, rightV.x, rightV.y);
+          const origVx = ball.vx;
+          const origVy = ball.vy;
+          const leftV = rotateVec(origVx, origVy, -FORK_SPREAD_ANGLE);
+          const rightV = rotateVec(origVx, origVy, FORK_SPREAD_ANGLE);
 
-          state.idleRemaining = IDLE_RECALL_BASE;
-          state.graceUsed = false;
+          // Parent takes center (0°), spawn left (-24°) and right (+24°) = 3 split balls
+          spawnExtraBall(hit.target.x, hit.target.y, leftV.x, leftV.y, ball);
+          spawnExtraBall(hit.target.x, hit.target.y, rightV.x, rightV.y, ball);
+
           state.shotCombo++;
           state.combo = getEffectiveCombo();
-          pushExecToken('fork()');
+          pushExecToken('fork(x3)');
 
           if (state.mode === 'PLAYING') {
             if (state.combo > state.maxCombo) state.maxCombo = state.combo;
             const pts = 150 * state.combo;
             state.score += pts;
             AudioEngine.playForkHit(state.combo);
-            spawnFloatingText(hit.target.x, hit.target.y - 12, 'fork() ×2', PALETTE.cobalt);
+            spawnFloatingText(hit.target.x, hit.target.y - 12, 'fork() ×3', PALETTE.cobalt);
           }
           spawnExplosion(hit.target.x, hit.target.y, PALETTE.cobalt, true);
           state.hitstopTimer = HITSTOP_SEC;
-          state.shakeMag = 4.5;
+          state.shakeMag = 4.8;
           updateHUD();
 
           rem *= (1 - hit.t);
           continue;
         }
 
-        // Case C: Solid colliders (wall, baffle, bug)
+        // Case C: Movable Catcher Paddle Capsule — angled arcade rebound control
+        if (hit.type === 'paddle') {
+          const hx = ball.x + dx * hit.t;
+          const hy = ball.y + dy * hit.t;
+          ball.x = hx + hit.nx * EPS;
+          ball.y = hy + hit.ny * EPS;
+
+          ball.trail.push({ x: ball.x, y: ball.y });
+          if (ball.trail.length > 24) ball.trail.shift();
+
+          applyPaddleBounce(ball, hx);
+          rem *= (1 - hit.t);
+          continue;
+        }
+
+        // Case D: Solid colliders (wall, baffle, bug)
         ball.x += dx * hit.t + hit.nx * EPS;
         ball.y += dy * hit.t + hit.ny * EPS;
 
         ball.trail.push({ x: ball.x, y: ball.y });
-        if (ball.trail.length > 26) ball.trail.shift();
+        if (ball.trail.length > 24) ball.trail.shift();
 
         const vn = ball.vx * hit.nx + ball.vy * hit.ny;
         if (vn < 0) {
@@ -2302,8 +2456,7 @@
 
         if (hit.type === 'bug' && hit.target.alive) {
           hit.target.alive = false;
-          state.idleRemaining = IDLE_RECALL_BASE;
-          state.graceUsed = false;
+          ball.wallOnlyBounces = 0;
           state.shotCombo++;
           state.combo = getEffectiveCombo();
 
@@ -2316,21 +2469,30 @@
           }
           spawnExplosion(hit.target.x, hit.target.y, PALETTE.orange, false);
           state.hitstopTimer = HITSTOP_SEC;
-          state.shakeMag = Math.min(7, 3.2 + Math.min(8, state.combo) * 0.45);
+          state.shakeMag = Math.min(7, 3.2 + Math.min(8, state.combo) * 0.42);
           updateHUD();
 
           if (countAliveBugs() === 0) {
             triggerWaveClear();
             return;
           }
+
+          // Multi-Ball Cascade: pop 1 extra live ball immediately from the shattered bug!
+          if (state.balls.length < MAX_ACTIVE_BALLS) {
+            const sign = (state.shotCombo % 2 === 0) ? 1 : -1;
+            const spread = BUG_SPAWN_MIN_ANGLE + Math.random() * (BUG_SPAWN_MAX_ANGLE - BUG_SPAWN_MIN_ANGLE);
+            const spawnedV = rotateVec(ball.vx, ball.vy, sign * spread);
+            spawnExtraBall(hit.target.x, hit.target.y, spawnedV.x, spawnedV.y, ball);
+          }
         } else if (hit.type === 'baffle' || hit.type === 'wall') {
           if (hit.type === 'baffle') hit.target.hitFlash = 1.0;
           if (state.mode === 'PLAYING') AudioEngine.playWallBounce();
 
-          // Valid bounce grants +0.9s (capped at 4.0s), only for the first 4 bounces
-          if (state.idleBounceBonusCount < MAX_BOUNCE_BONUSES) {
-            state.idleBounceBonusCount++;
-            state.idleRemaining = Math.min(IDLE_RECALL_CAP, state.idleRemaining + BOUNCE_TIME_BONUS);
+          // Anti-horizontal-stall: 6 wall/baffle-only bounces -> nudge 4° downward
+          ball.wallOnlyBounces++;
+          if (ball.wallOnlyBounces >= ANTI_STALL_BOUNCE_LIMIT) {
+            deflectBallDownward(ball, ANTI_STALL_DOWN_RAD);
+            ball.wallOnlyBounces = ANTI_STALL_BOUNCE_LIMIT - 2;
           }
         }
 
@@ -2349,20 +2511,27 @@
       const lastPt = ball.trail[ball.trail.length - 1];
       if (!lastPt || Math.hypot(ball.x - lastPt.x, ball.y - lastPt.y) > 8) {
         ball.trail.push({ x: ball.x, y: ball.y });
-        if (ball.trail.length > 26) ball.trail.shift();
+        if (ball.trail.length > 24) ball.trail.shift();
       }
     }
 
-    // 8. New Recall State Machine Timeout Evaluation
-    if (state.shotElapsed >= SHOT_MAX_DURATION) {
-      triggerMagneticRecall(false);
-    } else if (state.idleRemaining <= 0) {
-      if (!state.graceUsed && willHitTargetWithin(GRACE_LOOKAHEAD_SEC)) {
-        state.idleRemaining = GRACE_EXTENSION_SEC;
-        state.graceUsed = true;
-      } else {
-        triggerMagneticRecall(false);
+    // 7. Bottom Void Drain Check — remove missed balls; return to AIMING when all gone
+    let lostAny = false;
+    for (let i = state.balls.length - 1; i >= 0; i--) {
+      if (state.balls[i].y > state.bottomVoidY) {
+        state.balls.splice(i, 1);
+        lostAny = true;
       }
+    }
+    if (lostAny && state.mode === 'PLAYING') {
+      AudioEngine.playBallLost();
+    }
+
+    if (state.balls.length === 0) {
+      returnToAiming(false);
+    } else if (state.mode === 'ATTRACT' && state.shotElapsed > 16.0) {
+      // Keep Attract Mode demo fresh if a stray ball loops too long
+      returnToAiming(false);
     }
   }
 
@@ -2453,6 +2622,9 @@
         : state.execChain.join(' → ');
       elDimExec.textContent = 'EXEC: ' + shown;
       elDimExec.classList.add('active');
+    } else if (state.phase === 'FLYING' && state.balls.length > 0) {
+      elDimExec.classList.add('active');
+      elDimExec.textContent = 'ACTIVE BALLS: ' + String(state.balls.length).padStart(2, '0') + '/' + MAX_ACTIVE_BALLS;
     } else {
       elDimExec.classList.remove('active');
       elDimExec.textContent = state.mode === 'ATTRACT'
@@ -2485,11 +2657,11 @@
     state.chargePower = 0.85;
     state.isCharging = false;
     state.isDragging = false;
+    state.isSlidingPaddle = false;
     state.pointerId = null;
 
     elWaveBanner.classList.remove('show');
     elBonus.classList.remove('show');
-    elRecallPill.classList.remove('show');
     elModal.classList.remove('show');
 
     generateWave(1);
@@ -2500,11 +2672,13 @@
   function enterGameOver() {
     state.mode = 'GAMEOVER';
     state.isDragging = false;
+    state.isCharging = false;
+    state.isSlidingPaddle = false;
     state.aimValid = false;
     state.preview = null;
     state.balls = [];
+    state.paddle.active = false;
     elWaveBanner.classList.remove('show');
-    elRecallPill.classList.remove('show');
     AudioEngine.playGameOver();
 
     elModalSeed.textContent = 'SEED #' + state.seed.toString(16).toUpperCase().slice(0, 6);
@@ -2517,7 +2691,7 @@
   }
 
   // =========================================================================
-  // 13. POINTER & KEYBOARD CONTROLS (SLINGSHOT + INSTANT MANUAL RECALL)
+  // 13. POINTER & KEYBOARD CONTROLS (CUE AIMING + CATCHER PADDLE + SPACE RESET)
   // =========================================================================
   function getCanvasCoords(e) {
     const rect = canvas.getBoundingClientRect();
@@ -2658,7 +2832,7 @@
     state.pointerType = e.pointerType || 'mouse';
     AudioEngine.unlock();
 
-    // Interrupt Attract Mode immediately and enter clean AIMING without firing blind on the dismiss click
+    // Interrupt Attract Mode immediately and enter clean AIMING
     if (state.mode === 'ATTRACT') {
       e.preventDefault();
       startNewGame(randomSeed());
@@ -2669,15 +2843,17 @@
       return;
     }
 
-    // Manual instant recall during flight after 0.18s guard
+    // During FLYING: pointer controls Catcher Paddle (NO instant click-to-recall!)
     if (state.phase === 'FLYING') {
-      if (state.shotElapsed >= MANUAL_RECALL_GUARD) {
-        triggerMagneticRecall(true);
-      }
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      state.pointerId = e.pointerId;
+      state.isSlidingPaddle = true;
+      state.paddle.targetX = pt.x;
+      syncPaddleCapsule(pt.x);
       return;
     }
 
-    if (state.phase !== 'AIMING' && state.phase !== 'RECALLING') return;
+    if (state.phase !== 'AIMING') return;
 
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     state.pointerId = e.pointerId;
@@ -2711,14 +2887,24 @@
     const pType = e.pointerType || 'mouse';
     state.pointerType = pType;
 
-    if (state.mode !== 'PLAYING' || state.phase !== 'AIMING') {
-      if (pType === 'mouse') {
-        state.hoverX = pt.x;
-        state.hoverY = pt.y;
-        state.hasHover = true;
+    if (pType === 'mouse') {
+      state.hoverX = pt.x;
+      state.hoverY = pt.y;
+      state.hasHover = true;
+    }
+
+    if (state.mode !== 'PLAYING') return;
+
+    // Direct zero-latency paddle control during FLYING
+    if (state.phase === 'FLYING') {
+      if (pType === 'mouse' || (state.isSlidingPaddle && e.pointerId === state.pointerId)) {
+        state.paddle.targetX = pt.x;
+        syncPaddleCapsule(pt.x);
       }
       return;
     }
+
+    if (state.phase !== 'AIMING') return;
 
     if (state.isCharging && pType === 'mouse' && e.pointerId === state.pointerId) {
       updateCueCharge(pt.x, pt.y);
@@ -2738,6 +2924,13 @@
     if (canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
       try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
     }
+
+    if (state.isSlidingPaddle) {
+      state.isSlidingPaddle = false;
+      state.pointerId = null;
+      return;
+    }
+
     const pt = getCanvasCoords(e);
     const wasCharging = state.isCharging;
     const wasDragging = state.isDragging;
@@ -2766,6 +2959,7 @@
   canvas.addEventListener('pointerup', finishDrag);
   canvas.addEventListener('pointercancel', (e) => {
     if (e.pointerId !== state.pointerId) return;
+    state.isSlidingPaddle = false;
     cancelCueCharge();
   });
 
@@ -2786,6 +2980,9 @@
   });
 
   window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysHeld.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keysHeld.right = true;
+
     if (e.key === 'Escape') {
       if (state.isCharging || state.isDragging) {
         e.preventDefault();
@@ -2803,14 +3000,19 @@
       } else if (
         state.mode === 'PLAYING' &&
         state.phase === 'FLYING' &&
-        state.shotElapsed >= MANUAL_RECALL_GUARD
+        state.shotElapsed >= MANUAL_RESET_GUARD
       ) {
         e.preventDefault();
-        triggerMagneticRecall(true);
+        returnToAiming(true);
       }
     } else if (e.code === 'KeyM') {
       btnMute.click();
     }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysHeld.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keysHeld.right = false;
   });
 
   // =========================================================================
@@ -2909,6 +3111,62 @@
     }
   }
 
+  function drawCatcherPaddle() {
+    const p = state.paddle;
+    if (!p.active) return;
+
+    ctx.save();
+    // Subtle architectural guide track along paddle Y
+    ctx.strokeStyle = 'rgba(20, 20, 20, 0.20)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.moveTo(12, Math.round(p.y) + 0.5);
+    ctx.lineTo(state.width - 12, Math.round(p.y) + 0.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Bottom void danger rule line
+    const voidRuleY = Math.min(state.height - 4, Math.round(p.y + p.r + 14)) + 0.5;
+    ctx.strokeStyle = 'rgba(255, 77, 0, 0.34)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(8, voidRuleY);
+    ctx.lineTo(state.width - 8, voidRuleY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Pure Bauhaus ink rounded capsule body
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = p.hitFlash > 0.15 ? PALETTE.orange : PALETTE.ink;
+    ctx.lineWidth = p.r * 2;
+    ctx.beginPath();
+    ctx.moveTo(p.ax, p.ay);
+    ctx.lineTo(p.bx, p.by);
+    ctx.stroke();
+
+    // Inner precision drafting rail line
+    ctx.strokeStyle = 'rgba(244, 239, 230, 0.32)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(p.ax, p.ay);
+    ctx.lineTo(p.bx, p.by);
+    ctx.stroke();
+
+    // Center aim notch & cobalt outer steering dots (visual cue for left/center/right angle control)
+    ctx.fillStyle = PALETTE.paper;
+    ctx.fillRect(p.x - 1.2, p.y - p.r * 0.55, 2.4, p.r * 1.1);
+
+    ctx.fillStyle = PALETTE.cobalt;
+    ctx.beginPath();
+    ctx.arc(p.ax, p.ay, 2.6, 0, Math.PI * 2);
+    ctx.arc(p.bx, p.by, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawBugs() {
     for (const bug of state.bugs) {
       if (!bug.alive) continue;
@@ -2938,7 +3196,6 @@
       if (!fk.alive) continue;
       const r = fk.r;
 
-      // Outer dashed architectural orbit ring
       ctx.save();
       ctx.translate(fk.x, fk.y);
       ctx.rotate(fk.pulse * 0.45);
@@ -2950,20 +3207,17 @@
       ctx.stroke();
       ctx.restore();
 
-      // Solid Cobalt Blue circle
       ctx.fillStyle = PALETTE.cobalt;
       ctx.beginPath();
       ctx.arc(fk.x, fk.y, r, 0, Math.PI * 2);
       ctx.fill();
 
-      // Crisp inner ink rim
       ctx.strokeStyle = PALETTE.ink;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(fk.x, fk.y, r, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Clean "fork()" label inside
       const fontSize = Math.max(8, Math.round(r * 0.48));
       ctx.fillStyle = PALETTE.paper;
       ctx.font = '800 ' + fontSize + 'px ' + mono;
@@ -2979,20 +3233,17 @@
       const r = lp.r;
       const isFlashing = lp.flash > 0.1;
 
-      // Subtle paper backing so grid lines don't obscure typography
       ctx.fillStyle = isFlashing ? 'rgba(255, 77, 0, 0.14)' : 'rgba(244, 239, 230, 0.88)';
       ctx.beginPath();
       ctx.arc(lp.x, lp.y, r, 0, Math.PI * 2);
       ctx.fill();
 
-      // Outer solid concentric ring
       ctx.strokeStyle = isFlashing ? PALETTE.orange : PALETTE.ink;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(lp.x, lp.y, r, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Inner concentric ring (rotating dashed architectural cadence)
       ctx.save();
       ctx.translate(lp.x, lp.y);
       ctx.rotate(-lp.pulse * 0.55);
@@ -3004,7 +3255,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // Crisp "2x" + "loop" stacked inside
       const bigSize = Math.max(9.5, Math.round(r * 0.52));
       const smallSize = Math.max(6.5, Math.round(r * 0.30));
       ctx.fillStyle = isFlashing ? PALETTE.orange : PALETTE.ink;
@@ -3023,14 +3273,13 @@
 
     ctx.save();
     for (const branch of state.preview.branches) {
-      // Draw each trajectory segment
       for (const seg of branch.segments) {
         const strokeColor = seg.boosted
           ? PALETTE.guideBoost
           : (branch.isForkChild ? PALETTE.guideFork : PALETTE.guideLine);
 
         ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = seg.boosted ? 2.0 : (branch.isForkChild ? 1.6 : 1.6);
+        ctx.lineWidth = seg.boosted ? 2.0 : 1.6;
         ctx.setLineDash(branch.isForkChild ? [6, 4] : [7, 4, 2, 4]);
         ctx.beginPath();
         ctx.moveTo(seg.x0, seg.y0);
@@ -3038,7 +3287,6 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Midpoint directional arrowhead
         const segLen = Math.hypot(seg.x1 - seg.x0, seg.y1 - seg.y0);
         if (segLen >= 40) {
           const mx = (seg.x0 + seg.x1) * 0.5;
@@ -3058,7 +3306,6 @@
         }
       }
 
-      // Draw impact ghost circles & target reticles
       for (const imp of branch.impacts) {
         const isTarget = imp.type === 'bug' || imp.type === 'fork' || imp.type === 'loop';
         const ringColor = imp.type === 'bug'
@@ -3107,7 +3354,6 @@
     const dirY = state.aimDirY;
     const ballR = state.ballR;
 
-    // 1. Bauhaus Billiards Cue Stick travel (idle / pull-back / 60ms forward strike)
     const maxVisualPull = Math.min(64, Math.max(36, (state.height - ly) * 0.42));
     let tipGap = ballR + 10;
 
@@ -3132,7 +3378,6 @@
     const halfTip = 2.4;
     const halfButt = 5.2;
 
-    // Main cue shaft (matte ink geometric trapezoid)
     ctx.fillStyle = PALETTE.ink;
     ctx.beginPath();
     ctx.moveTo(xTip, -halfTip);
@@ -3142,7 +3387,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Cobalt grip segment (rear 34%)
     const gripStart = xEnd + cueLen * 0.34;
     const halfGrip = halfTip + (halfButt - halfTip) * 0.66;
     ctx.fillStyle = PALETTE.cobalt;
@@ -3154,7 +3398,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Orange ferrule + paper cue tip
     ctx.fillStyle = PALETTE.orange;
     ctx.fillRect(xTip - 11, -halfTip - 0.4, 7, (halfTip + 0.4) * 2);
     ctx.fillStyle = PALETTE.paper;
@@ -3164,14 +3407,13 @@
     ctx.strokeRect(xTip - 4, -halfTip, 4, halfTip * 2);
     ctx.restore();
 
-    // 2. Bauhaus PWR bar & percentage while pulling back
     if (isAiming && (state.isCharging || state.isDragging)) {
       const pct = Math.round(state.chargePower * 100);
       const barW = 54;
       const barH = 7;
       const placeLeft = dirX > 0.35 && lx - (ballR + barW + 24) > 12;
       const gx = placeLeft ? (lx - ballR - barW - 18) : Math.min(state.width - barW - 12, lx + ballR + 18);
-      const gy = Math.min(state.height - 34, ly - 10);
+      const gy = Math.min(state.height - 46, ly - 10);
 
       ctx.save();
       ctx.font = '800 10px ' + getMonoFont();
@@ -3193,6 +3435,17 @@
 
   function updateOnboardHint() {
     if (!elOnboardHint) return;
+    if (state.mode === 'GAMEOVER') {
+      elOnboardHint.classList.add('is-hidden');
+      return;
+    }
+
+    if (state.phase === 'FLYING') {
+      elOnboardHint.textContent = 'MOVE MOUSE / SLIDE TO CATCH BALLS · [SPACE] RESET';
+      elOnboardHint.classList.remove('is-hidden');
+      return;
+    }
+
     const isCoarsePointer =
       window.innerWidth <= 640 ||
       state.pointerType === 'touch' ||
@@ -3205,10 +3458,7 @@
 
     const shouldShow =
       state.mode === 'ATTRACT' ||
-      (state.mode === 'PLAYING' &&
-        state.wave === 1 &&
-        (state.shotsFired || 0) === 0 &&
-        state.phase === 'AIMING');
+      (state.mode === 'PLAYING' && state.phase === 'AIMING');
 
     elOnboardHint.classList.toggle('is-hidden', !shouldShow);
   }
@@ -3217,7 +3467,8 @@
     const lx = state.launcherX;
     const ly = state.launcherY;
 
-    ctx.strokeStyle = PALETTE.ink;
+    ctx.save();
+    ctx.strokeStyle = state.phase === 'FLYING' ? 'rgba(20, 20, 20, 0.24)' : PALETTE.ink;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(lx, ly, state.ballR + 7, 0, Math.PI * 2);
@@ -3230,19 +3481,18 @@
     ctx.lineTo(lx + state.ballR + 13, ly);
     ctx.stroke();
 
-    // Dynamic idle recall arc around launcher while flying
-    if (state.phase === 'FLYING') {
-      const remFrac = Math.max(0, Math.min(1, state.idleRemaining / IDLE_RECALL_CAP));
-      ctx.strokeStyle = state.idleRemaining <= 0.85 ? PALETTE.orange : PALETTE.cobalt;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(lx, ly, state.ballR + 11, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * remFrac);
-      ctx.stroke();
+    if (state.phase === 'FLYING' && state.balls.length > 0) {
+      ctx.fillStyle = PALETTE.cobalt;
+      ctx.font = '800 10px ' + getMonoFont();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('×' + state.balls.length, lx, ly + 0.5);
     }
 
     if (state.phase === 'AIMING') {
       drawBall(lx, ly, state.ballR, false);
     }
+    ctx.restore();
   }
 
   function drawBall(x, y, r, isBoosted) {
@@ -3270,10 +3520,8 @@
       const isBoosted = ball.speed > state.ballSpeed * 1.05;
       if (ball.trail.length > 1) {
         ctx.save();
-        ctx.strokeStyle = state.phase === 'RECALLING'
-          ? 'rgba(0, 82, 255, 0.55)'
-          : (isBoosted ? 'rgba(255, 77, 0, 0.55)' : 'rgba(20, 20, 20, 0.35)');
-        ctx.lineWidth = state.phase === 'RECALLING' ? 2 : (isBoosted ? 2.1 : 1.5);
+        ctx.strokeStyle = isBoosted ? 'rgba(255, 77, 0, 0.55)' : 'rgba(20, 20, 20, 0.34)';
+        ctx.lineWidth = isBoosted ? 2.1 : 1.5;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
         ctx.moveTo(ball.trail[0].x, ball.trail[0].y);
@@ -3289,7 +3537,6 @@
   }
 
   function drawEffects() {
-    // Expanding concentric ring waves for loop(2x) triggers
     for (const lw of state.loopWaves) {
       const u = Math.min(1, lw.age / lw.duration);
       const alpha = 1 - u;
@@ -3391,6 +3638,7 @@
     drawBugs();
     drawAimPreview();
     drawLauncher();
+    drawCatcherPaddle();
     drawBallsAndTrails();
     drawEffects();
     drawSlingshotWidget();
