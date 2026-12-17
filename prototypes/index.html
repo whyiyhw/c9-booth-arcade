@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>C9 Booth — 60 秒原型三选一</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{--bg:#0f1110;--ink:#eceee9;--dim:#8b938c;--line:#262a28;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:'Helvetica Neue',Arial,system-ui,-apple-system,sans-serif;}
+  header{padding:40px 24px 8px;max-width:1180px;margin:0 auto;}
+  h1{margin:0 0 10px;font-size:27px;letter-spacing:.01em;font-weight:800;}
+  .sub{color:var(--dim);font-size:14px;line-height:1.75;max-width:860px;}
+  .sub b{color:#d8ddd9;}
+  .rule{margin:26px 0 0;height:1px;background:var(--line);}
+  .grid{display:grid;gap:18px;padding:24px;max-width:1180px;margin:0 auto;
+    grid-template-columns:repeat(auto-fit,minmax(330px,1fr));}
+  .card{position:relative;display:flex;flex-direction:column;text-decoration:none;color:inherit;
+    background:#161a18;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease;}
+  .card:hover{transform:translateY(-4px);border-color:#3b423d;box-shadow:0 16px 40px rgba(0,0,0,.5);}
+  .thumb{position:relative;aspect-ratio:16/10;overflow:hidden;background:#000;}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+  .thumb .veil{position:absolute;inset:0;background:linear-gradient(180deg,transparent 52%,rgba(0,0,0,.6));}
+  .badge{position:absolute;left:12px;top:12px;z-index:2;font:800 11px/1 ui-monospace,Menlo,monospace;
+    letter-spacing:.14em;padding:6px 9px;border-radius:5px;color:#0f1110;}
+  .body{padding:16px 18px 20px;display:flex;flex-direction:column;flex:1;}
+  .name{font-size:17px;font-weight:800;letter-spacing:.01em;}
+  .cn{color:var(--dim);font-size:12px;margin-top:3px;letter-spacing:.04em;}
+  .desc{font-size:13px;line-height:1.75;color:#c3cac4;margin-top:12px;}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .tag{font:700 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;
+    padding:5px 8px;border-radius:4px;border:1px solid var(--line);color:#9aa39c;}
+  .hook{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);
+    font-size:12px;line-height:1.7;color:#a8b1aa;}
+  .hook b{color:#eceee9;}
+  .links{display:flex;gap:10px;margin-top:auto;padding-top:16px;flex-wrap:wrap;}
+  .play{display:inline-flex;align-items:center;gap:8px;
+    font:800 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.10em;
+    padding:11px 15px;border-radius:6px;background:var(--ink);color:#101211;text-decoration:none;}
+  .ghost{display:inline-flex;align-items:center;font:700 11px/1 ui-monospace,Menlo,monospace;
+    letter-spacing:.08em;padding:11px 13px;border-radius:6px;border:1px solid var(--line);
+    color:#9aa39c;text-decoration:none;}
+  footer{max-width:1180px;margin:0 auto;padding:8px 24px 56px;color:var(--dim);
+    font-size:12px;line-height:1.9;}
+  footer code{color:#cfd6d0;background:#1b201d;padding:1px 5px;border-radius:3px;
+    font-family:ui-monospace,Menlo,monospace;}
+</style>
+</head>
+<body>
+<header>
+  <h1>三个 60 秒展台原型</h1>
+  <div class="sub">
+    目标没变：<b>Cloud9 × JetBrains Category 3（Event Mini-Game，线下展台）</b>。
+    这一轮不是继续美化弹球，而是直接换成天生适合「60 秒一局、围观有戏」的三种玩法，摆在一起对比。
+    每张卡片是上一轮自动化实测里的真机截图，点「试玩」直接进对应原型。
+  </div>
+  <div class="rule"></div>
+</header>
+
+<div class="grid">
+  <div class="card">
+    <div class="thumb">
+      <img src="shots/overclock.png" alt="OVERCLOCK DIVE 实机截图">
+      <div class="veil"></div>
+      <span class="badge" style="background:#3ddc84">A / 赌命</span>
+    </div>
+    <div class="body">
+      <div class="name">OVERCLOCK DIVE</div>
+      <div class="cn">超频深潜 · CRT 示波器风格</div>
+      <div class="desc">按住就是下潜：热力条往上顶、倍率从 x1.0 爬到 x10.0、未入账分数疯涨；松手，分数才真正落袋。贪多 0.3 秒就 OVERLOAD 全清，一路按住不躲就撞尖峰 BUST。</div>
+      <div class="meta">
+        <span class="tag">按住 / 松手</span>
+        <span class="tag">+ 左右躲</span>
+        <span class="tag">围观会喊「松手！」</span>
+      </div>
+      <div class="hook"><b>爆点在哪：</b>倍率与热力同时逼近红线的那 2 秒——所有人的眼睛都在你手指上。</div>
+      <div class="links">
+        <a class="play" href="overclock/index.html">▶ 试玩</a>
+        <a class="ghost" href="overclock/index.html?dur=15">▶ 15 秒短局</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb">
+      <img src="shots/graze.png" alt="GRAZE COMPILER 实机截图">
+      <div class="veil"></div>
+      <span class="badge" style="background:#e0523e;color:#fff">B / 手速</span>
+    </div>
+    <div class="body">
+      <div class="name">GRAZE COMPILER</div>
+      <div class="cn">擦弹诱杀 · 瑞士丝网印刷海报</div>
+      <div class="desc">一根手指开飞机，贴着红色 Bug 群擦过去涨倍率；按 DASH 留一串琥珀残影，碰到残影的 Bug 被污染后互相引爆成连锁雪崩。后期波次重叠、满屏炸点。</div>
+      <div class="meta">
+        <span class="tag">拖拽走位</span>
+        <span class="tag">DASH 连锁</span>
+        <span class="tag">大屏爆炸最帅</span>
+      </div>
+      <div class="hook"><b>爆点在哪：</b>擦到 x14 不敢退、又不敢撞的走钢丝，加一次 DASH 引爆十几只的雪崩。</div>
+      <div class="links">
+        <a class="play" href="graze/index.html">▶ 试玩</a>
+        <a class="ghost" href="graze/index.html?dur=15">▶ 15 秒短局</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb">
+      <img src="shots/rig09.png" alt="RIG-09 实机截图">
+      <div class="veil"></div>
+      <span class="badge" style="background:#d9a13b">C / 手忙</span>
+    </div>
+    <div class="body">
+      <div class="name">RIG-09 : LIVE DEPLOY</div>
+      <div class="cn">09 号热更机台 · 工业控制面板</div>
+      <div class="desc">每张工单纯图标：把三根金属拨杆拨成工单方向、转旋钮把指针送进绿区、拉下橙色 DEPLOY 闸刀。越往后绿区越窄，还会自己乱拨一根（FAULT），现场拆弹感。</div>
+      <div class="meta">
+        <span class="tag">拨杆 + 旋钮 + 闸刀</span>
+        <span class="tag">物理手感</span>
+        <span class="tag">非玩家路人也能看懂</span>
+      </div>
+      <div class="hook"><b>爆点在哪：</b>倒计时只剩 4 秒、闸刀还没拉，而面板刚刚自己拨飞了一根开关。</div>
+      <div class="links">
+        <a class="play" href="rig09/index.html">▶ 试玩</a>
+        <a class="ghost" href="rig09/index.html?dur=15">▶ 15 秒短局</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="rule" style="max-width:1180px;margin:34px auto 0;"></div>
+<header style="padding-top:26px;">
+  <h1 style="font-size:22px;">Key Art（gflow 生成 · 每款 2 个变体）</h1>
+  <div class="sub">同一套 prompt 规格出的 16:9 正式视觉，用来对照原型的「视觉底座」是否被守住。点击放大看细节。</div>
+</header>
+
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr));">
+  <div class="card">
+    <div class="thumb"><img src="art/overclock/overclock-keyart-1.jpg" alt="OVERCLOCK DIVE Key Art 1">
+      <div class="veil"></div><span class="badge" style="background:#3ddc84">A · v1</span></div>
+    <div class="body"><div class="name">OVERCLOCK DIVE · Key Art v1</div>
+      <div class="cn">CRT 磷光绿 / 告警红 · 16:9 · 1376×768</div>
+      <div class="links"><a class="ghost" href="art/overclock/overclock-keyart-1.jpg">原图</a>
+        <a class="ghost" href="art/overclock/overclock-keyart-2.jpg">v2</a></div></div>
+  </div>
+  <div class="card">
+    <div class="thumb"><img src="art/graze/graze-keyart-1.jpg" alt="GRAZE COMPILER Key Art 1">
+      <div class="veil"></div><span class="badge" style="background:#e0523e;color:#fff">B · v1</span></div>
+    <div class="body"><div class="name">GRAZE COMPILER · Key Art v1</div>
+      <div class="cn">瑞士丝印 / 半调网点 · 16:9 · 1376×768</div>
+      <div class="links"><a class="ghost" href="art/graze/graze-keyart-1.jpg">原图</a>
+        <a class="ghost" href="art/graze/graze-keyart-2.jpg">v2</a></div></div>
+  </div>
+  <div class="card">
+    <div class="thumb"><img src="art/rig09/rig09-keyart-1.jpg" alt="RIG-09 Key Art 1">
+      <div class="veil"></div><span class="badge" style="background:#d9a13b">C · v1</span></div>
+    <div class="body"><div class="name">RIG-09 · Key Art v1</div>
+      <div class="cn">拉丝铝 / LCD / 橙色闸刀 · 16:9 · 1376×768</div>
+      <div class="links"><a class="ghost" href="art/rig09/rig09-keyart-1.jpg">原图</a>
+        <a class="ghost" href="art/rig09/rig09-keyart-2.jpg">v2</a></div></div>
+  </div>
+</div>
+
+
+<div class="rule" style="max-width:1180px;margin:34px auto 0;"></div>
+<header style="padding-top:26px;">
+  <h1 style="font-size:22px;">新方向 · 海报优先</h1>
+  <div class="sub">
+    前面七个方向全部被否。换评判标准：<b>静帧能不能当海报</b>、<b>梗能不能一句话复述</b>、
+    <b>手势要不要解释</b>。下面是 <code>gflow</code> 出的两张，先看一帧画面能不能站住。
+  </div>
+</header>
+
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr));">
+  <div class="card">
+    <div class="thumb"><img src="art/tabwars/tabwars-poster-1.jpg" alt="TAB WARS poster 1">
+      <div class="veil"></div><span class="badge" style="background:#3ddc84">① TAB WARS</span></div>
+    <div class="body">
+      <div class="name">TAB WARS — 制表符 vs 空格</div>
+      <div class="cn">16:9 · 1376×768 · v1</div>
+      <div class="desc">左边是磷光绿的 <code>→</code> 制表符军团，右边是白色 <code>·</code> 空格方阵，
+        中间一道炸开的白色裂缝。<b>你拖那道裂缝</b>——往哪推就是站哪边。</div>
+      <div class="hook"><b>梗：</b>制表符和空格打起来了，你在拔河。写过代码的人都笑。</div>
+      <div class="links"><a class="ghost" href="art/tabwars/tabwars-poster-1.jpg">原图</a>
+        <a class="ghost" href="art/tabwars/tabwars-poster-2.jpg">v2</a></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="thumb"><img src="art/duck/duck-poster-1.jpg" alt="RUBBER DUCK poster 1">
+      <div class="veil"></div><span class="badge" style="background:#d81f9c;color:#fff">② RUBBER DUCK</span></div>
+    <div class="body">
+      <div class="name">RUBBER DUCK — 橡皮鸭调试法</div>
+      <div class="cn">16:9 · 1376×768 · v1</div>
+      <div class="desc">黑暗里一只巨大的半透明橡皮鸭，一束顶光打下来，鸭身里能看见发光的虫在爬。
+        <b>按住说话</b>，声波一圈圈扩散，鸭越亮、虫越炸；松手虫重新长回来。</div>
+      <div class="hook"><b>梗：</b>对着鸭子讲，讲着讲着 bug 自己就出来了。</div>
+      <div class="links"><a class="ghost" href="art/duck/duck-poster-1.jpg">原图</a>
+        <a class="ghost" href="art/duck/duck-poster-2.jpg">v2</a></div>
+    </div>
+  </div>
+</div>
+
+
+<div class="rule" style="max-width:1180px;margin:34px auto 0;"></div>
+<header style="padding-top:26px;">
+  <h1 style="font-size:22px;">TAB WARS — 可玩版（第一切片）</h1>
+  <div class="sub">
+    按「一眼惊艳 + 机制有梗 + 零学习成本」做的第一版。<b>第一下按在裂缝左边就是空格派，右边就是制表符派</b>，
+    30 秒一局。手指必须一直推——按住不动会被敌军推回来。敌方每隔约 2 秒来一波冲刺，提前 0.75 秒有光扫预警。
+  </div>
+</header>
+
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr));">
+  <div class="card">
+    <div class="thumb"><a href="tabwars/index.html"><img src="shots/tabwars-play.png" alt="TAB WARS 实机"></a>
+      <div class="veil"></div><span class="badge" style="background:#3ddc84">▶ 直接玩</span></div>
+    <div class="body">
+      <div class="name">TAB WARS · 30s</div>
+      <div class="cn">制表符 vs 空格 · 拖拽拔河</div>
+      <div class="desc">两军对撞，中间一道白裂缝就是战线。你的手指是推力：往自己那侧推得越靠前越狠。
+        推过对方底线直接胜，30 秒到看领土。全天胜负累计显示在待机画面。</div>
+      <div class="hook"><b>梗：</b>制表符和空格打起来了，你在拔河。</div>
+      <div class="links"><a class="play" href="tabwars/index.html">▶ 试玩</a>
+        <a class="ghost" href="tabwars/index.html?dur=12">▶ 12 秒短局</a></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  三个原型都是单文件自包含（无 CDN / 无外部资源 / 无联网），可直接双击打开、也可在展台机台上离线跑。<br>
+  自动化实测均已通过：不动脑必输、会玩能涨、60 秒结算闭环、手机端 <code>360×740 / 390×844</code> 零横向溢出且所有控件 ≥40px；细节数据见各原型目录与本仓库 <code>EXPERIMENTS.md</code>。
+</footer>
+</body>
+</html>

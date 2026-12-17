@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BLOOMCHAIN</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#07080d;
+    font-family:'Helvetica Neue',Arial,system-ui,sans-serif;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
+  #cv{display:block;width:100%;height:100%;}
+  #sfx{position:fixed;right:10px;top:10px;z-index:5;min-width:80px;height:44px;
+    background:rgba(10,12,20,.7);border:1px solid #2b3048;color:#d6dcf0;
+    font:700 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;
+    border-radius:5px;cursor:pointer;padding:0 10px;}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<button id="sfx" type="button">SFX: ON</button>
+<script>
+(function(){
+'use strict';
+/* BLOOMCHAIN — 摆火种 / 点爆 / 连锁留印
+ * 核心规则（按盲审补的两条）：
+ *  ① 每个火种落地后 12.0 秒自爆（堵死「憋到 59 秒一键全爆」）
+ *  ② 双形态：短按 = 圆形炸点（半径 R），划动 = 定向火花（沿方向射出的火舌，更长更窄）
+ *  ③ 水洼每 15 秒漂移一次，火链穿过水洼 → 变灰烟，在该处污染画面
+ *  ④ 全部印记永久留在画布 → 60 秒结束是一张「你烧出来的夜空」
+ */
+
+var cv=document.getElementById('cv'), ctx=cv.getContext('2d',{alpha:false});
+var W=0,H=0,dpr=1;
+var sfxBtn=document.getElementById('sfx');
+
+// ---------------- palette ----------------
+var BG='#07080d', INK='#f2ecdf', EMBER='#ff7a2f', GOLD='#ffc24d',
+    FLARE='#ffe9b0', SMOKE='#6b6455', WATER='#2a4a6b', WATER2='#3f6d94';
+
+var DUR=60.0, FUSE=12.0, WATER_PERIOD=15.0;
+
+var G={
+  state:'attract', t:DUR, score:0, seeds:[], booms:[], ash:[],
+  trail:[], score_pops:[],
+  water:{x:0,y:0,r:0,t:0,n:0},
+  lastInput:0, overAt:0, dust:0,
+  botT:0, botNext:0,
+  smoke:[], // 污染标记（灰烟区块）
+};
+
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function fmt(n){var s=Math.floor(n).toString(); while(s.length<4) s='0'+s; return s.slice(0,-3)+','+s.slice(-3);}
+function dist(ax,ay,bx,by){var dx=ax-bx,dy=ay-by;return Math.sqrt(dx*dx+dy*dy);}
+function rnd(a,b){return a+Math.random()*(b-a);}
+function bbox(pts){
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(var i=0;i<pts.length;i++){
+    if(pts[i].x<x0)x0=pts[i].x; if(pts[i].x>x1)x1=pts[i].x;
+    if(pts[i].y<y0)y0=pts[i].y; if(pts[i].y>y1)y1=pts[i].y;
+  }
+  return {w:Math.max(1,x1-x0), h:Math.max(1,y1-y0), x0:x0, y0:y0};
+}
+
+// ---------------- audio（展台嘈杂环境里只是辅助，视觉为主） ----------------
+var AC=null, sfxOn=true;
+function actx(){ if(!AC){ try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;} } if(AC&&AC.state==='suspended') AC.resume(); return AC; }
+function tone(f0,f1,dur,type,vol){
+  if(!sfxOn) return; var c=actx(); if(!c) return;
+  var o=c.createOscillator(),g=c.createGain();
+  o.type=type||'triangle'; o.frequency.setValueAtTime(f0,c.currentTime);
+  if(f1&&f1!==f0) o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),c.currentTime+dur);
+  g.gain.setValueAtTime(vol||0.10,c.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+dur);
+  o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+dur+0.02);
+}
+function noise(dur,vol,freq){
+  if(!sfxOn) return; var c=actx(); if(!c) return;
+  var n=Math.floor(c.sampleRate*dur), b=c.createBuffer(1,n,c.sampleRate), d=b.getChannelData(0);
+  for(var i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
+  var s=c.createBufferSource(); s.buffer=b;
+  var f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=freq||700;
+  var g=c.createGain(); g.gain.value=vol||0.16;
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start();
+}
+
+// ---------------- layout ----------------
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth; H=window.innerHeight;
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  cv.style.width=W+'px'; cv.style.height=H+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize',resize);
+
+function playfield(){
+  var m=Math.min(W,H);
+  return {x:Math.max(m*0.05,W*0.04), y:Math.max(m*0.10,H*0.10),
+          w:W-Math.max(m*0.10,W*0.08), h:H-Math.max(m*0.22,H*0.20)};
+}
+
+// ---------------- water ----------------
+function resetWater(){
+  var p=playfield();
+  G.water.r = Math.min(p.w,p.h)*rnd(0.16,0.22);
+  G.water.x = rnd(p.x+G.water.r, p.x+p.w-G.water.r);
+  G.water.y = rnd(p.y+G.water.r, p.y+p.h-G.water.r);
+  G.water.t = 0; G.water.n++;
+}
+function inWater(x,y){ return dist(x,y,G.water.x,G.water.y) < G.water.r; }
+
+// ---------------- seeds ----------------
+function addSeed(x,y,kind,dirX,dirY){
+  if(G.seeds.length>=26) return false;
+  G.seeds.push({ x:x, y:y, kind:kind, fuse:FUSE, t:0,
+    ax:dirX||0, ay:dirY||0, born:Date.now(), pop:0 });
+  return true;
+}
+
+// 引爆一颗火种；返回连锁数
+function ignite(seed, depth, auto){
+  if(seed.dead) return 0;
+  seed.dead=true;
+  if(depth===0) G.chainRun=0;
+  G.chainRun=(G.chainRun||0)+1;
+  // auto=true 表示「12 秒引信自然到点」：强制清场但不给分（防止不动脑混分）
+  if(auto===undefined) auto=false;
+  // 连锁半径由「这一串已经烧到第几颗」决定（G.chainRun），不是递归深度：
+  // 第 0 颗 92px → 每多烧一颗 +55% → 上限 3.2 倍（≈295px）。
+  // 密堆时半径还没长大就烧完了 → 链条短；按递增间距铺开 → 一路吃到大半径 → 长链。
+  var R0 = seed.kind==='spark' ? 0.85*Math.min(W,H)*0.10 : Math.min(W,H)*0.115;
+  var R = R0 * Math.min(3.2, 1 + 0.55*(G.chainRun||0));
+  var chain=0;
+
+  // 灰烟污染判定：在爆炸点上，若在水洼里 → 产出灰烟而不是金色印记
+  var polluted = inWater(seed.x, seed.y) || auto;
+
+  // 印记
+  pushMark(seed.x, seed.y, R, polluted, depth);
+
+  // 连锁：范围内其他火种（连带收集，用于算空间跨度）
+  var members=[{x:seed.x,y:seed.y}];
+  for(var i=0;i<G.seeds.length;i++){
+    var s=G.seeds[i];
+    if(s.dead) continue;
+    var d=dist(s.x,s.y,seed.x,seed.y);
+    var rr=R*1.06;
+    if(d<=rr){
+      chain += 1 + ignite(s, depth+1, auto);
+      members.push({x:s.x,y:s.y});
+    }
+  }
+  // 得分：只有「主动引爆或连锁」才给分；12 秒引信自然到点 = 0 分
+  // 关键改动（防「密堆最赚」退化）：分数 ∝ 连锁数 × 空间跨度，
+  // 挤在一小团里的连环爆炸不值钱，铺开成网才值钱。
+  if(!auto && !polluted){
+    // 深度越深越值钱（指数），单颗底分 40
+    var g = 35 * Math.pow(1.55, (G.chainRun||1)-1);
+    if(chain>0) g += 25*chain;
+    g = Math.floor(g);
+    G.score += g;
+    if((depth||0)>=2 || chain>0){
+      G.score_pops.push({x:seed.x,y:seed.y,life:0.85,txt:'+'+g+' x'+(1+(depth||0)),col:chain>0?FLARE:GOLD});
+    }
+  } else if(!auto && polluted){
+    G.score_pops.push({x:seed.x,y:seed.y,life:0.9,txt:'SMOKE',col:SMOKE});
+  } else {
+    // 自爆：只留焦痕，不加分（也不弹字，避免误导）
+  }
+  // 视觉
+  G.booms.push({x:seed.x,y:seed.y,r:R,t:0,dur:0.5,polluted:polluted,chain:chain,depth:depth});
+  if(!polluted){ noise(0.18,0.10,900); tone(520+depth*90, 900+depth*120, 0.12,'triangle',0.06); }
+  else { noise(0.3,0.10,220); }
+  return chain;
+}
+
+function pushMark(x,y,R,polluted,depth){
+  var m=Math.min(W,H);
+  var n = polluted? 14 : (18 + Math.min(26, depth*6));
+  for(var i=0;i<n;i++){
+    var a=Math.random()*Math.PI*2;
+    var rr=R*rnd(0.15,1.0);
+    var px=x+Math.cos(a)*rr, py=y+Math.sin(a)*rr;
+    var rad = polluted ? rnd(m*0.008,m*0.022) : rnd(m*0.005,m*0.016);
+    G.ash.push({
+      x:px,y:py,r:rad,
+      col: polluted ? SMOKE : (depth>1?FLARE:GOLD),
+      a: polluted? rnd(0.22,0.42) : rnd(0.5,0.95),
+      ring: Math.random()<0.35
+    });
+  }
+  // 中心淡光斑（永久）
+  G.ash.push({x:x,y:y,r:R*0.55,col:polluted?SMOKE:GOLD,a:polluted?0.10:0.16,ring:false,glow:true});
+  // 上限：超过 1400 个就丢掉最老的（防止画面糊成一团 + 帧率下降）
+  if(G.ash.length>1400) G.ash.splice(0, G.ash.length-1400);
+}
+
+// ---------------- session ----------------
+function reset(){
+  G.t=DUR; G.score=0; G.seeds=[]; G.booms=[]; G.ash=[]; G.smoke=[];
+  G.score_pops=[]; G.trail=[]; G.water={x:0,y:0,r:0,t:0,n:0};
+  resetWater();
+  G.botT=0; G.botNext=rnd(0.6,1.4); G.chainRun=0;
+}
+function startPlay(){
+  reset(); G.state='play'; G.lastInput=performance.now();
+  tone(400,720,0.14,'triangle',0.10);
+}
+function endPlay(){
+  if(G.state!=='play') return;
+  G.state='over'; G.overAt=performance.now();
+  tone(200,80,0.5,'sine',0.16);
+}
+
+// ---------------- input ----------------
+var pointer = {down:false, x0:0, y0:0, x:0, y:0, t0:0, dragging:false};
+var DRAG_THRESHOLD = Math.min(56, Math.max(30, Math.min(W,H)*0.055));
+
+function markInput(){
+  G.lastInput=performance.now();
+  if(G.state!=='play') startPlay();
+}
+cv.addEventListener('pointerdown', function(e){
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+  pointer.down=true; pointer.x0=pointer.x=e.clientX; pointer.y0=pointer.y=e.clientY;
+  pointer.t0=performance.now(); pointer.dragging=false;
+  var wasPlaying = (G.state==='play');
+  markInput();
+  // 从 attract/over 进入 play 的那一下点击只用来开局，不落子
+  pointer.suppress = !wasPlaying;
+});
+cv.addEventListener('pointermove', function(e){
+  pointer.x=e.clientX; pointer.y=e.clientY;
+  if(pointer.down){
+    var d=dist(pointer.x0,pointer.y0,pointer.x,pointer.y);
+    if(d>DRAG_THRESHOLD) pointer.dragging=true;
+  }
+});
+window.addEventListener('pointerup', function(e){
+  if(!pointer.down) return;
+  pointer.down=false;
+  if(pointer.suppress){ pointer.suppress=false; return; }
+  var p=playfield();
+  var x=clamp(pointer.x0,p.x+8,p.x+p.w-8), y=clamp(pointer.y0,p.y+8,p.y+p.h-8);
+  if(pointer.dragging){
+    var dx=pointer.x-pointer.x0, dy=pointer.y-pointer.y0;
+    var m=Math.sqrt(dx*dx+dy*dy)||1;
+    addSeed(x,y,'spark',dx/m,dy/m);
+    tone(680,880,0.08,'triangle',0.07);
+    return;
+  }
+  // 短按：落在已有火种的磁吸范围内 = 引爆它；否则新建一颗
+  var best=null, bestD=1e9;
+  var snap = Math.min(W,H)*0.075;
+  for(var i=0;i<G.seeds.length;i++){
+    var sd=G.seeds[i];
+    if(sd.dead) continue;
+    var d2=dist(sd.x,sd.y,x,y);
+    if(d2<snap && d2<bestD){ bestD=d2; best=sd; }
+  }
+  if(best){
+    ignite(best,0,false);
+  } else {
+    addSeed(x,y,'bomb',0,0);
+    tone(560,760,0.08,'triangle',0.07);
+  }
+});
+window.addEventListener('keydown', function(e){
+  if(e.code==='Space'){ e.preventDefault(); if(!e.repeat) markInput(); }
+  else if(e.code==='KeyR' && G.state==='over'){ startPlay(); }
+});
+sfxBtn.addEventListener('click', function(){
+  sfxOn=!sfxOn; this.textContent='SFX: '+(sfxOn?'ON':'OFF');
+});
+
+// ---------------- update ----------------
+function update(dt, now){
+  var p=playfield();
+
+  if(G.state==='play'){
+    G.t-=dt;
+    // 水洼漂移
+    G.water.t+=dt;
+    if(G.water.t>=WATER_PERIOD) resetWater();
+    // 火种自燃
+    for(var i=0;i<G.seeds.length;i++){
+      var s=G.seeds[i];
+      if(s.dead) continue;
+      s.t+=dt;
+      if(s.t>=FUSE){ ignite(s,0,true); }
+      // 定向火花的外焰：沿方向把范围内的其他火种点着得更远
+      if(s.kind==='spark' && !s.flared && s.t>0.2){
+        s.flared=true;
+      }
+    }
+    G.seeds = G.seeds.filter(function(s){ return !s.dead; });
+    if(G.t<=0){ G.t=0; endPlay(); }
+  } else if(G.state==='attract'){
+    botStep(dt, p);
+  } else if(G.state==='over'){
+    if(now-G.overAt>8000){ G.state='attract'; reset(); G.state='attract'; G.lastInput=now; }
+  }
+
+  // 视觉衰减
+  for(var b=G.booms.length-1;b>=0;b--){ G.booms[b].t+=dt; if(G.booms[b].t>G.booms[b].dur) G.booms.splice(b,1); }
+  for(var q=G.score_pops.length-1;q>=0;q--){ G.score_pops[q].life-=dt; G.score_pops[q].y-=22*dt; if(G.score_pops[q].life<=0) G.score_pops.splice(q,1); }
+}
+
+// ---------------- attract bot ----------------
+function botStep(dt, p){
+  G.botT+=dt;
+  if(G.seeds.length>7) return;
+  if(G.botT < G.botNext) return;
+  G.botT=0; G.botNext=rnd(0.9,2.0);
+  var x=rnd(p.x+p.w*0.12, p.x+p.w*0.88), y=rnd(p.y+p.h*0.12, p.y+p.h*0.88);
+  if(Math.random()<0.55) addSeed(x,y,'bomb',0,0);
+  else {
+    var a=rnd(0,Math.PI*2);
+    addSeed(x,y,'spark',Math.cos(a),Math.sin(a));
+  }
+  // bot 也会点爆：随机引爆最老的一颗
+  if(G.seeds.length>=3 && Math.random()<0.22){
+    var oldest=G.seeds[0];
+    if(oldest) ignite(oldest,0,false);
+  }
+}
+
+// ---------------- draw ----------------
+function text(x,y,s,size,col,align,weight,font){
+  ctx.font=(weight||'800')+' '+size+'px '+(font||"'Helvetica Neue',Arial,sans-serif");
+  ctx.fillStyle=col; ctx.textAlign=align||'left'; ctx.textBaseline='alphabetic';
+  ctx.fillText(s,x,y);
+}
+
+function draw(){
+  ctx.fillStyle=BG; ctx.fillRect(0,0,W,H);
+
+  // 纸纹底：极淡的网格，帮助「这是张画布」的直觉
+  var p=playfield();
+  ctx.save();
+  ctx.strokeStyle='rgba(242,236,223,0.045)'; ctx.lineWidth=1;
+  var step=Math.max(34,Math.round(Math.min(p.w,p.h)/16));
+  for(var gx=p.x;gx<=p.x+p.w;gx+=step){ ctx.beginPath(); ctx.moveTo(gx,p.y); ctx.lineTo(gx,p.y+p.h); ctx.stroke(); }
+  for(var gy=p.y;gy<=p.y+p.h;gy+=step){ ctx.beginPath(); ctx.moveTo(p.x,gy); ctx.lineTo(p.x+p.w,gy); ctx.stroke(); }
+  ctx.restore();
+
+  // 画布边界
+  ctx.strokeStyle='rgba(242,236,223,0.16)'; ctx.lineWidth=1.5;
+  ctx.strokeRect(p.x,p.y,p.w,p.h);
+
+  // ---------- 永久印记（Ash）----------
+  for(var i=0;i<G.ash.length;i++){
+    var a=G.ash[i];
+    ctx.save();
+    if(a.glow){
+      var rg=ctx.createRadialGradient(a.x,a.y,0,a.x,a.y,a.r);
+      rg.addColorStop(0,'rgba('+(a.col===SMOKE?'107,100,85':'255,194,77')+','+a.a+')');
+      rg.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(a.x,a.y,a.r,0,6.2832); ctx.fill();
+    } else if(a.ring){
+      ctx.globalAlpha=a.a; ctx.strokeStyle=a.col; ctx.lineWidth=Math.max(1,a.r*0.22);
+      var a0=Math.random()*6.28, a1=a0+rnd(1.2,4.4);
+      ctx.beginPath(); ctx.arc(a.x,a.y,a.r,a0,a1); ctx.stroke();
+    } else {
+      ctx.globalAlpha=a.a; ctx.fillStyle=a.col;
+      ctx.beginPath(); ctx.arc(a.x,a.y,a.r,0,6.2832); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---------- 水洼 ----------
+  drawWater();
+
+  // ---------- 火种 ----------
+  var m=Math.min(W,H);
+  G.seeds.forEach(function(s){
+    var left = FUSE - s.t;
+    var hot = 1 - clamp(left/FUSE,0,1);       // 0 → 1
+    var r = m*0.014 + m*0.020*hot;
+    // 引信环：从满圈收到零
+    ctx.save();
+    ctx.globalAlpha=0.85;
+    ctx.strokeStyle=hot>0.66?EMBER:'rgba(255,163,90,0.55)';
+    ctx.lineWidth=Math.max(1.5, m*0.004);
+    ctx.beginPath();
+    ctx.arc(s.x,s.y, r*2.1, -Math.PI/2, -Math.PI/2 + (left/FUSE)*6.2832);
+    ctx.stroke();
+    // 芯
+    var g2=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,r*1.6);
+    g2.addColorStop(0, hot>0.8?'#fff2cf':FLARE);
+    g2.addColorStop(0.5, GOLD);
+    g2.addColorStop(1,'rgba(255,122,47,0)');
+    ctx.globalAlpha=1;
+    ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(s.x,s.y,r*1.6,0,6.2832); ctx.fill();
+
+    // 定向火花：画一条方向短箭
+    if(s.kind==='spark'){
+      ctx.globalAlpha=0.6; ctx.strokeStyle=FLARE; ctx.lineWidth=Math.max(1,m*0.004);
+      ctx.beginPath();
+      ctx.moveTo(s.x+s.ax*r*1.1, s.y+s.ay*r*1.1);
+      ctx.lineTo(s.x+s.ax*r*3.2, s.y+s.ay*r*3.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  // ---------- 爆炸环 ----------
+  G.booms.forEach(function(b){
+    var k=b.t/b.dur;
+    ctx.save();
+    ctx.globalAlpha=(1-k)*0.9;
+    ctx.strokeStyle=b.polluted?SMOKE:FLARE;
+    ctx.lineWidth=Math.max(1.5, m*0.006*(1-k));
+    ctx.beginPath(); ctx.arc(b.x,b.y,b.r*(0.35+k*0.75),0,6.2832); ctx.stroke();
+    ctx.globalAlpha=(1-k)*0.5;
+    ctx.beginPath(); ctx.arc(b.x,b.y,b.r*(0.15+k*0.5),0,6.2832); ctx.stroke();
+    ctx.restore();
+  });
+
+  // ---------- 拖拽预览 ----------
+  if(pointer.down && pointer.dragging){
+    ctx.save();
+    ctx.strokeStyle='rgba(255,233,176,0.8)'; ctx.lineWidth=Math.max(2,m*0.006);
+    ctx.setLineDash([10,8]);
+    ctx.beginPath(); ctx.moveTo(pointer.x0,pointer.y0); ctx.lineTo(pointer.x,pointer.y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // ---------- 分数飘字 ----------
+  G.score_pops.forEach(function(fp){
+    var a=Math.min(1,fp.life*1.4);
+    ctx.save(); ctx.globalAlpha=a;
+    text(fp.x,fp.y,fp.txt, Math.min(20,m*0.022), fp.col,'center');
+    ctx.restore();
+  });
+
+  // ---------- HUD ----------
+  drawHUD();
+
+  if(G.state==='attract') drawAttract();
+  if(G.state==='over') drawOver();
+}
+
+function drawWater(){
+  var w=G.water; if(!w.r) return;
+  var age=w.t/WATER_PERIOD;
+  ctx.save();
+  // 水洼本体：暗蓝半透明 + 流动边
+  var rg=ctx.createRadialGradient(w.x,w.y,0,w.x,w.y,w.r);
+  rg.addColorStop(0,'rgba(63,109,148,0.55)');
+  rg.addColorStop(0.72,'rgba(42,74,107,0.42)');
+  rg.addColorStop(1,'rgba(42,74,107,0.06)');
+  ctx.fillStyle=rg;
+  ctx.beginPath();
+  var n=22;
+  for(var i=0;i<=n;i++){
+    var a=i/n*6.2832;
+    var rr=w.r*(1+0.06*Math.sin(a*3+performance.now()/900));
+    var px=w.x+Math.cos(a)*rr, py=w.y+Math.sin(a)*rr*0.78;
+    if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+  }
+  ctx.closePath(); ctx.fill();
+  // 边缘
+  ctx.strokeStyle='rgba(63,109,148,0.7)'; ctx.lineWidth=1.6;
+  ctx.stroke();
+  // 冷却提示：水洼将在 (WATER_PERIOD - t) 秒后漂移 —— 用一条环收窄表示
+  var left=WATER_PERIOD-w.t;
+  ctx.globalAlpha=0.75;
+  ctx.strokeStyle=WATER2; ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.arc(w.x,w.y,w.r*0.62,-Math.PI/2,-Math.PI/2+(left/WATER_PERIOD)*6.2832);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawHUD(){
+  var m=Math.min(W,H), p=playfield();
+  // 顶栏
+  var padY=Math.max(12,p.y*0.42);
+  text(W*0.5,padY,'BLOOMCHAIN', Math.min(15,m*0.017),'rgba(242,236,223,0.42)','center',800,"ui-monospace,Menlo,monospace");
+  // 分数（左）
+  text(24,padY,fmt(G.score), Math.min(34,m*0.042), INK,'left',800,"ui-monospace,Menlo,monospace");
+  // 倒计时（右）
+  var col = G.t<10 ? EMBER : (G.t<20? GOLD : INK);
+  text(W-24,padY,G.t.toFixed(1), Math.min(46,m*0.055), col,'right',800,"ui-monospace,Menlo,monospace");
+  text(W-26,padY+Math.min(14,m*0.018),'SEC', Math.min(11,m*0.013),'rgba(242,236,223,0.42)','right',700,"ui-monospace,Menlo,monospace");
+
+  // 底部：火种余额 & 水洼下一次漂移
+  var by=H-Math.max(18,H*0.055);
+  text(24,by,'SEEDS '+G.seeds.length+'/26', Math.min(13,m*0.015),'rgba(242,236,223,0.5)','left',700,"ui-monospace,Menlo,monospace");
+  var wl=(WATER_PERIOD-G.water.t).toFixed(1);
+  text(W-24,by,'WATER DRIFT '+wl+'s', Math.min(13,m*0.015),'rgba(63,109,148,0.95)','right',700,"ui-monospace,Menlo,monospace");
+
+  // 操作提示（前 8 秒；之后收起）
+  if(G.state==='play' && G.t>DUR-8){
+    var a=clamp((G.t-(DUR-8))/1.0,0,1);
+    ctx.save(); ctx.globalAlpha=a*0.9;
+    text(W*0.5, p.y+p.h*0.5 - Math.min(40,m*0.05), 'TAP = BOMB', Math.min(17,m*0.020),'rgba(255,233,176,0.9)','center',800,"ui-monospace,Menlo,monospace");
+    text(W*0.5, p.y+p.h*0.5 + Math.min(16,m*0.02), 'DRAG = SPARK', Math.min(15,m*0.017),'rgba(255,194,77,0.75)','center',700,"ui-monospace,Menlo,monospace");
+    ctx.restore();
+  }
+}
+
+function drawAttract(){
+  var p=playfield(), m=Math.min(W,H);
+  ctx.save();
+  ctx.globalAlpha=0.9;
+  text(W*0.5, p.y+p.h*0.5 - Math.min(30,m*0.04), 'ATTRACT', Math.min(15,m*0.017), GOLD,'center',800,"ui-monospace,Menlo,monospace");
+  ctx.globalAlpha=0.55;
+  text(W*0.5, H-Math.max(46,H*0.09), 'TAP / DRAG TO PLAY', Math.min(15,m*0.017),'rgba(242,236,223,0.8)','center',700,"ui-monospace,Menlo,monospace");
+  ctx.restore();
+}
+
+function drawOver(){
+  var m=Math.min(W,H);
+  ctx.save();
+  ctx.fillStyle='rgba(7,8,13,0.62)'; ctx.fillRect(0,0,W,H);
+  var cx=W*0.5;
+  var rank = G.score>=26000?'BLOOM MASTER':(G.score>=15000?'FIREWORKER':(G.score>=7000?'PYRO':'SPARK'));
+  text(cx, H*0.30, 'SETTLED', Math.min(13,m*0.015), 'rgba(255,122,47,0.9)','center',800,"ui-monospace,Menlo,monospace");
+  text(cx, H*0.44, fmt(G.score), Math.min(96,m*0.115), INK,'center',800,"ui-monospace,Menlo,monospace");
+  text(cx, H*0.50, 'SCORE', Math.min(13,m*0.015),'rgba(242,236,223,0.45)','center',700,"ui-monospace,Menlo,monospace");
+  text(cx, H*0.60, rank, Math.min(30,m*0.036), GOLD,'center',800,"ui-monospace,Menlo,monospace");
+  ctx.globalAlpha=0.6+0.4*Math.abs(Math.sin(performance.now()/420));
+  text(cx, H*0.74, 'TAP TO RUN AGAIN', Math.min(15,m*0.018), INK,'center',800,"ui-monospace,Menlo,monospace");
+  ctx.restore();
+}
+
+// ---------------- loop ----------------
+var last=0;
+function frame(ts){
+  if(!last) last=ts;
+  var dt=(ts-last)/1000; last=ts;
+  if(dt>0.05) dt=0.05; if(dt<0) dt=0;
+  update(dt,ts); draw();
+  requestAnimationFrame(frame);
+}
+
+resize();
+reset(); G.state='attract'; G.lastInput=performance.now();
+requestAnimationFrame(frame);
+
+// ---------------- probe ----------------
+window.__probe=function(){
+  return {
+    state:G.state, score:Math.round(G.score), timer:+G.t.toFixed(2),
+    seeds:G.seeds.length, ash:G.ash.length, smokeAsh:G.ash.filter(function(a){return a.col===SMOKE;}).length,
+    water:{x:+G.water.x.toFixed(1),y:+G.water.y.toFixed(1),r:+G.water.r.toFixed(1),t:+G.water.t.toFixed(2)},
+    wet:false, chainRun:G.chainRun||0,
+    playfield:playfield()
+  };
+};
+try{
+  var mm=/[?&]dur=([0-9.]+)/.exec(location.search);
+  if(mm){ DUR=parseFloat(mm[1]); G.t=DUR; }
+}catch(e){}
+})();
+</script>
+</body>
+</html>

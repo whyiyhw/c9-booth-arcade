@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TAB WARS</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#06070a;
+    font-family:'Helvetica Neue',Arial,system-ui,sans-serif;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
+  #cv{display:block;width:100%;height:100%;cursor:grab;}
+  #cv:active{cursor:grabbing;}
+  #sfx{position:fixed;right:10px;top:10px;z-index:5;min-width:80px;height:44px;
+    background:rgba(6,7,10,.72);border:1px solid #23303a;color:#9fb4c8;
+    font:700 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;
+    border-radius:5px;cursor:pointer;padding:0 10px;}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<button id="sfx" type="button">SFX: ON</button>
+<script>
+(function(){
+'use strict';
+/* TAB WARS — 制表符 vs 空格
+ * 30 秒一局。中间一道裂缝是战线：左 = 制表符军团（绿 →），右 = 空格军团（白 ·）。
+ * ① 前 3 秒：往哪边拖，你就是哪边的人（阵营锁定）。
+ * ② 之后：你的手指是推力——手指越过裂缝越多，推得越狠。
+ * ③ 敌方一波一波冲刺（提前 0.75s 用光扫预警）。冲刺期你推不动，只能扛。
+ * ④ 把裂缝推到对方底线 = 直接胜；30 秒到 = 看谁领土多。
+ * 展台梗：全天累计「制表符 vs 空格」胜负，显示在待机画面。
+ */
+
+var cv=document.getElementById('cv'), ctx=cv.getContext('2d',{alpha:false});
+var W=0,H=0,dpr=1;
+var sfxBtn=document.getElementById('sfx');
+
+var BG='#06070a', GREEN='#56ff9b', WHITE='#eef2f5', MAGENTA='#ff2d9c', DIM='#2a3340';
+
+var DUR=30.0;
+var K=14.0;                 // 物理换算系数（越大越慢）
+var BASE_YOU=0.95;          // 我方常驻推力（低于敌方 → 不操作必输）
+var PLAYER_MAX=1.40;        // 手指最多追加的推力（满推力仍能压过常驻敌方）
+var ENEMY_BASE=1.34;        // 敌方常驻推力（> 我方常驻 → 站着不动会输）
+var SURGE_PEAK=2.30;        // 冲刺峰值（略低于我方满推力总量，扛住才有得赢）
+var SURGE_DUR=0.85;         // 冲刺持续
+var SURGE_GAP=1.95;         // 两次冲刺之间（不含冲刺本身）
+var TELEGRAPH=0.75;         // 预警时长
+
+var TABS=0, SPACES=1;
+
+var G={
+  state:'attract',        // attract | pick | fight | over
+  t:DUR, crackX:0.5,      // 0 = 空格全胜，1 = 制表符全胜
+  side:TABS,
+  picked:false,
+  banked:0.5,
+  assist:0,               // 0..1
+  fingerX:0.5, fingerOn:false,
+  surge:{phase:'idle', t:0, peak:0},
+  flash:0, shake:0, result:null, overAt:0,
+  tally:{tabs:0, spaces:0},
+  lastInput:0,
+  march:{tabs:0, spaces:0},
+  sparks:[],
+  bot:{phase:'idle', t:1.0, hold:false, holdX:0.5},
+  dust:[]
+};
+
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function rnd(a,b){return a+Math.random()*(b-a);}
+function fmt(n){var s=Math.floor(n).toString();return s;}
+
+// ---------------- layout ----------------
+function field(){
+  var m=Math.min(W,H);
+  var padX=Math.max(10,W*0.012), padY=Math.max(10,H*0.012);
+  // 顶部留出计时带
+  var topBand = Math.max(56, H*0.085);
+  return {x:padX, y:topBand, w:W-padX*2, h:H-topBand-padY};
+}
+function crackPx(){ var f=field(); return f.x + f.w*G.crackX; }
+
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth; H=window.innerHeight;
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  cv.style.width=W+'px'; cv.style.height=H+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  buildTextures();
+}
+window.addEventListener('resize',resize);
+
+// ---------------- army textures ----------------
+var texTabs=null, texSpaces=null;
+function buildTextures(){
+  var S=Math.max(160, Math.min(320, Math.round(Math.min(W,H)*0.42)));
+  texTabs=document.createElement('canvas');
+  texTabs.width=S; texTabs.height=S;
+  var a=texTabs.getContext('2d');
+  a.fillStyle='rgba(0,0,0,0)'; a.fillRect(0,0,S,S);
+  var cell=Math.max(20, Math.round(S/12));
+  a.font='700 '+(cell*0.86)+'px ui-monospace,Menlo,monospace';
+  a.textAlign='center'; a.textBaseline='middle';
+  for(var gy=cell*0.5; gy<S+cell; gy+=cell){
+    for(var gx=cell*0.5; gx<S+cell; gx+=cell){
+      var v=Math.random();
+      var alpha=0.52+v*0.48;
+      a.fillStyle='rgba(86,255,155,'+alpha.toFixed(3)+')';
+      a.fillText('\u2192', gx, gy);
+      if(v>0.78){ // 运动拖影
+        a.strokeStyle='rgba(86,255,155,0.16)'; a.lineWidth=1.4;
+        a.beginPath(); a.moveTo(gx-cell*0.62, gy); a.lineTo(gx-cell*0.16, gy); a.stroke();
+      }
+    }
+  }
+  texSpaces=document.createElement('canvas');
+  texSpaces.width=S; texSpaces.height=S;
+  var b=texSpaces.getContext('2d');
+  b.fillStyle='rgba(0,0,0,0)'; b.fillRect(0,0,S,S);
+  var cell2=Math.max(9, Math.round(S/26));
+  for(var yy=cell2*0.5; yy<S+cell2; yy+=cell2){
+    for(var xx=cell2*0.5; xx<S+cell2; xx+=cell2){
+      var r2=Math.max(1.1, cell2*0.29);
+      var al=0.30+Math.random()*0.55;
+      b.fillStyle='rgba(238,242,245,'+al.toFixed(3)+')';
+      b.beginPath(); b.arc(xx,yy,r2,0,6.2832); b.fill();
+    }
+  }
+}
+
+// ---------------- audio ----------------
+var AC=null, sfxOn=true;
+function actx(){ if(!AC){ try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;} } if(AC&&AC.state==='suspended') AC.resume(); return AC; }
+function tone(f0,f1,dur,type,vol){
+  if(!sfxOn) return; var c=actx(); if(!c) return;
+  var o=c.createOscillator(),g=c.createGain();
+  o.type=type||'square'; o.frequency.setValueAtTime(f0,c.currentTime);
+  if(f1&&f1!==f0) o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),c.currentTime+dur);
+  g.gain.setValueAtTime(vol||0.07,c.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+dur);
+  o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+dur+0.02);
+}
+function noise(dur,vol,freq){
+  if(!sfxOn) return; var c=actx(); if(!c) return;
+  var n=Math.floor(c.sampleRate*dur), bf=c.createBuffer(1,n,c.sampleRate), d=bf.getChannelData(0);
+  for(var i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
+  var s=c.createBufferSource(); s.buffer=bf;
+  var f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=freq||800;
+  var g=c.createGain(); g.gain.value=vol||0.10;
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start();
+}
+
+// ---------------- session ----------------
+function resetFight(){
+  G.t=DUR; G.crackX=0.5; G.picked=false; G.banked=0.5;
+  G.assist=0; G.fingerOn=false; G.side=TABS; G.chosen=false; G.lastMoveAt=0;
+  G.surge={phase:'idle',t:0,peak:0};
+  G.flash=0; G.shake=0; G.result=null;
+  G.sparks=[]; G.dust=[];
+  G.bot={phase:'idle', t:1.0, hold:false, holdX:0.5};
+}
+function startPick(){
+  // 名字沿用，语义变成「直接开打」：不再有独立选边阶段
+  resetFight(); G.state='fight';
+  G.side=TABS; G.chosen=false;
+  G.fingerX=0.5; G.lastInput=performance.now();
+  tone(320,520,0.12,'triangle',0.08);
+}
+function endFight(reason){
+  if(G.state!=='fight') return;
+  G.state='over'; G.overAt=performance.now();
+  var dir = (G.side===TABS)?1:-1;
+  // 关键修正：胜负必须按「我站哪边」换算，不能写死。裂缝到 1.0 是制表符全胜，
+  // 到 0.0 是空格全胜；我站哪边决定这是我赢还是我输。
+  var adv = (G.crackX-0.5)*dir;      // 我方视角推进量（正=我赢）
+  if(reason==='edge') G.result = adv>0?'WIN':'LOSE';
+  else if(reason==='time') G.result = adv>0.01?'WIN':(adv<-0.01?'LOSE':'DRAW');
+  else G.result = adv>0?'WIN':'LOSE';
+  if(G.result==='WIN'){ if(G.side===TABS) G.tally.tabs++; else G.tally.spaces++; tone(660,990,0.18,'triangle',0.12); }
+  else if(G.result==='LOSE'){ tone(240,110,0.3,'square',0.10); }
+}
+
+function markInput(){
+  G.lastInput=performance.now();
+  if(G.state==='attract'){ startPick(); }
+  else if(G.state==='over'){ startPick(); }
+}
+
+// ---------------- input ----------------
+function pointerNorm(e){
+  var f=field();
+  return clamp((e.clientX-f.x)/f.w, -0.25, 1.25);
+}
+cv.addEventListener('pointerdown', function(e){
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+  markInput();
+  var nx=pointerNorm(e);
+  if(G.state==='fight' && !G.chosen){
+    // 一次触碰定阵营：落在裂缝左边 = 空格派，右边 = 制表符派
+    G.side = (nx < G.crackX) ? SPACES : TABS;
+    G.chosen = true;
+    G.flash=0.8; G.shake=8;
+    tone(G.side===TABS?520:420, 900, 0.14,'triangle',0.10);
+    noise(0.14,0.06,1200);
+  }
+  G.fingerOn=true; G.fingerX=nx; G.lastMoveAt=performance.now();
+});
+cv.addEventListener('pointermove', function(e){
+  if(G.fingerOn){ G.fingerX=pointerNorm(e); G.lastMoveAt=performance.now(); }
+});
+window.addEventListener('pointerup', function(){ G.fingerOn=false; });
+window.addEventListener('pointercancel', function(){ G.fingerOn=false; });
+window.addEventListener('keydown', function(e){
+  if(e.code==='Space'){ e.preventDefault(); if(!e.repeat) markInput(); }
+  else if(e.code==='KeyR'&&G.state==='over') startPick();
+  else if(e.code==='ArrowLeft'){ G.fingerOn=true; G.fingerX=clamp(G.fingerX-0.05,-0.25,1.25); }
+  else if(e.code==='ArrowRight'){ G.fingerOn=true; G.fingerX=clamp(G.fingerX+0.05,-0.25,1.25); }
+});
+sfxBtn.addEventListener('click', function(){ sfxOn=!sfxOn; sfxBtn.textContent='SFX: '+(sfxOn?'ON':'OFF'); });
+
+// ---------------- surge clock ----------------
+function surgeStep(dt){
+  var s=G.surge;
+  if(s.phase==='idle'){
+    s.t+=dt;
+    if(s.t>=SURGE_GAP){ s.phase='telegraph'; s.t=0; s.peak=rnd(SURGE_PEAK*0.88, SURGE_PEAK*1.10); }
+  } else if(s.phase==='telegraph'){
+    s.t+=dt;
+    if(s.t>=TELEGRAPH){ s.phase='surge'; s.t=0; G.shake=Math.max(G.shake,6); noise(0.22,0.09,600); }
+  } else if(s.phase==='surge'){
+    s.t+=dt;
+    if(s.t>=SURGE_DUR){ s.phase='idle'; s.t=0; }
+  }
+}
+function enemyForce(){
+  var s=G.surge;
+  if(s.phase==='surge'){
+    var k=s.t/SURGE_DUR;
+    // 冲刺形状：快上慢下
+    return ENEMY_BASE + s.peak*Math.sin(Math.PI*Math.min(1,k*1.12));
+  }
+  if(s.phase==='telegraph') return ENEMY_BASE*1.10;
+  return ENEMY_BASE;
+}
+
+// ---------------- fight physics ----------------
+function fightStep(dt){
+  G.t-=dt;
+
+  // 手指辅助：朝我方推进方向、且手指越过裂缝越多，推力越大
+  var dir=(G.side===TABS)?1:-1;
+  var ahead=(G.fingerX-G.crackX)*dir;      // >0 表示手指在我方前方
+  // 必须"在推"才算推力：手指要在前方且距上次移动很近；静止按住只能维持一半
+  var moving = (performance.now()-G.lastMoveAt) < 320;
+  var ceiling = moving ? 1.0 : 0.35;
+  var want = G.fingerOn ? clamp(ahead*2.6,0,ceiling) : 0;
+  // 抬手后 0.6s 内衰减
+  var decay=G.fingerOn?1:(1.0/dt>0?0.92:1);
+  G.assist = G.fingerOn ? (G.assist+(want-G.assist)*Math.min(1,dt*9))
+                        : G.assist*Math.pow(0.06,dt);
+  G.assist=clamp(G.assist,0,1);
+
+  var ef=enemyForce();
+  var net = dir*(BASE_YOU + PLAYER_MAX*G.assist) - dir*ef;
+  G.crackX += (net/K)*dt;
+  G.crackX = clamp(G.crackX, 0, 1);
+
+  // 记录最深处（旗帜）
+  var depth = (G.crackX-0.5)*dir+0.5;      // 我方视角的推进（0.5..1）
+  if(depth>G.banked) G.banked=depth;
+
+  // 火花
+  if(Math.random()<0.5){
+    var f=field(), cx=crackPx();
+    G.sparks.push({x:cx, y:rnd(f.y,f.y+f.h), vx:rnd(-90,90)*(dir>0?1:1), vy:rnd(-140,140),
+      life:rnd(0.3,0.8), max:0.8, r:rnd(0.8,2.2)});
+  }
+  for(var i=G.sparks.length-1;i>=0;i--){
+    var p=G.sparks[i]; p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=220*dt;
+    if(p.life<=0) G.sparks.splice(i,1);
+  }
+
+  // 胜负
+  if(G.crackX>=1.0) endFight('edge');
+  else if(G.crackX<=0.0) endFight('edge');
+  else if(G.t<=0){ G.t=0; endFight('time'); }
+}
+
+
+// ---------------- attract bot ----------------
+function botStep(dt){
+  var b=G.bot;
+  b.t-=dt;
+  if(G.state!=='attract') return;
+  // 让待机画面也有戏：持续角力
+  if(b.phase==='idle'){
+    var target=0.5+Math.sin(performance.now()/2400)*0.22;
+    G.crackX += (target-G.crackX)*Math.min(1,dt*1.6);
+    G.assist=0.25+0.25*Math.sin(performance.now()/900);
+    if(Math.random()<0.35){
+      var f=field(), cx=crackPx();
+      G.sparks.push({x:cx,y:rnd(f.y,f.y+f.h),vx:rnd(-110,110),vy:rnd(-150,120),life:rnd(0.3,0.8),max:0.8,r:rnd(0.9,2.4)});
+    }
+    for(var i=G.sparks.length-1;i>=0;i--){var p=G.sparks[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=220*dt;if(p.life<=0)G.sparks.splice(i,1);}
+    if(b.t<=0){ b.phase='surge'; b.t=0.7; }
+  } else if(b.phase==='surge'){
+    G.shake=Math.max(G.shake,5);
+    if(b.t<=0){ b.phase='idle'; b.t=rnd(1.6,2.6); }
+  }
+  G.march.tabs+=dt*0.9; G.march.spaces+=dt*0.9;
+}
+
+// ---------------- main update ----------------
+function update(dt){
+  if(G.state==='fight'){ surgeStep(dt); fightStep(dt); G.march.tabs+=dt*(0.7+1.5*G.assist); G.march.spaces+=dt*(0.7+(G.surge.phase==='surge'?1.9:0.2)); }
+  else if(G.state==='attract'){ botStep(dt); }
+  else if(G.state==='over'){
+    for(var i=G.sparks.length-1;i>=0;i--){var p=G.sparks[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=220*dt;if(p.life<=0)G.sparks.splice(i,1);}
+    if(performance.now()-G.overAt>9000){ G.state='attract'; G.crackX=0.5; G.bot={phase:'idle',t:1.2,hold:false,holdX:0.5}; }
+  }
+  if(G.flash>0) G.flash=Math.max(0,G.flash-dt*2.4);
+  if(G.shake>0) G.shake=Math.max(0,G.shake-dt*34);
+}
+
+// ---------------- draw ----------------
+function draw(){
+  var f=field();
+  ctx.save();
+  if(G.shake>0) ctx.translate((Math.random()-0.5)*G.shake,(Math.random()-0.5)*G.shake);
+
+  ctx.fillStyle=BG; ctx.fillRect(-40,-40,W+80,H+80);
+
+  drawPickZones(f);
+  drawArmy(f, TABS);
+  drawArmy(f, SPACES);
+  drawCrack(f);
+  drawSparks();
+  drawForceBeam(f);
+  drawHUD(f);
+  if(G.state==='attract') drawAttractOverlay(f);
+  if(G.state==='over') drawResult(f);
+
+  ctx.restore();
+  drawPost();
+}
+
+function drawArmy(f, side){
+  var isTabs=(side===TABS);
+  var crack=crackPx();
+  var x0 = isTabs ? f.x : crack;
+  var w0 = isTabs ? (crack-f.x) : (f.x+f.w-crack);
+  if(w0<=0.5) return;
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x0, f.y, w0, f.h); ctx.clip();
+
+  // 阵营底色
+  var g=ctx.createLinearGradient(isTabs?f.x:crack,0, isTabs?crack:crack,0);
+  if(isTabs){ g.addColorStop(0,'rgba(86,255,155,0.07)'); g.addColorStop(1,'rgba(86,255,155,0.20)'); }
+  else { g.addColorStop(0,'rgba(238,242,245,0.18)'); g.addColorStop(1,'rgba(238,242,245,0.05)'); }
+  ctx.fillStyle=g; ctx.fillRect(x0,f.y,w0,f.h);
+
+  // 贴图军团（滚动 + 行军位移）
+  var tex = isTabs?texTabs:texSpaces;
+  var S = tex.width;
+  var march = isTabs? G.march.tabs : -G.march.spaces;
+  var ox = (isTabs ? 1 : -1);
+  // 冲刺位移：敌军冲向裂缝
+  var lunge=0;
+  if(G.state==='fight'){
+    var enemyIsThis = (G.side!==side);
+    if(enemyIsThis){
+      var s=G.surge;
+      if(s.phase==='surge') lunge = Math.sin(Math.PI*Math.min(1,s.t/SURGE_DUR))*Math.min(60,f.w*0.06);
+      if(s.phase==='telegraph') lunge = (s.t/TELEGRAPH)*Math.min(16,f.w*0.02);
+    }
+  }
+  var dim = 1.0;
+  if(G.state==='fight' && G.side!==side){
+    var s2=G.surge;
+    if(s2.phase==='telegraph') dim=1.0;
+    else if(s2.phase==='surge') dim=1.15;
+    else dim=0.78;
+  }
+  ctx.globalAlpha = clamp(dim*(isTabs?1.18:1.0),0,1.35);
+  var y0 = f.y - (S - (f.h % S)) - S;
+  for(var ty=y0; ty<f.y+f.h+S; ty+=S){
+    for(var tx=x0-S*2; tx<x0+w0+S; tx+=S){
+      var px = tx + ((march*28)%S);
+      if(isTabs) px += lunge*(tx/S - 1)*0.0;   // 位移用整体偏移表达，见下
+      ctx.drawImage(tex, px, ty);
+    }
+  }
+  // 整体行军位移（用一次额外叠加达成「整体在动」的观感）
+  ctx.globalAlpha=0.28;
+  var shift = (isTabs?1:-1) * ((march*14)%(S*0.5)) + (isTabs? lunge : -lunge);
+  for(var ty2=y0; ty2<f.y+f.h+S; ty2+=S){
+    ctx.drawImage(tex, x0 - S*1.2 + shift, ty2);
+    ctx.drawImage(tex, x0 + w0 - S*0.4 + shift, ty2);
+  }
+  ctx.globalAlpha=1;
+
+  // 前沿压力条（越靠裂缝越密）
+  var edgeW=Math.max(26,w0*0.16);
+  var eg=ctx.createLinearGradient(
+    isTabs? crack-edgeW : crack+edgeW, 0,
+    isTabs? crack : crack, 0);
+  eg.addColorStop(0,'rgba(0,0,0,0)');
+  eg.addColorStop(1, isTabs?'rgba(86,255,155,0.42)':'rgba(238,242,245,0.42)');
+  ctx.fillStyle=eg;
+  ctx.fillRect(isTabs? crack-edgeW : crack, f.y, edgeW, f.h);
+
+  ctx.restore();
+}
+
+// 裂缝
+var crackSeed=[];
+function drawPickZones(f){
+  // 未选边时（还没按第一下）给两侧轻染色，让「按哪边 = 站哪边」一眼可懂
+  if(G.state!=='fight' || G.chosen) return;
+  var cx=crackPx(), m=Math.min(W,H);
+  ctx.save();
+  ctx.globalAlpha=0.16;
+  ctx.fillStyle=GREEN; ctx.fillRect(f.x, f.y, Math.max(0,cx-f.x), f.h);
+  ctx.fillStyle=WHITE; ctx.fillRect(cx, f.y, Math.max(0,f.x+f.w-cx), f.h);
+  ctx.globalAlpha=0.95;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font='800 '+(m*0.028)+'px ui-monospace,Menlo,monospace';
+  ctx.fillStyle=GREEN;  ctx.fillText('\u2190 SPACES',  f.x+f.w*0.24, f.y+f.h*0.30);
+  ctx.fillStyle=WHITE; ctx.fillText('TABS \u2192',     f.x+f.w*0.76, f.y+f.h*0.30);
+  ctx.globalAlpha=0.55;
+  ctx.font='700 '+(m*0.014)+'px ui-monospace,Menlo,monospace';
+  ctx.fillStyle='#ffc24d';
+  ctx.fillText('TOUCH A SIDE', W*0.5, f.y+f.h*0.42);
+  ctx.restore();
+}
+
+function drawCrack(f){
+  var cx=crackPx();
+  var n=22, half=Math.max(9, Math.min(26, W*0.012));
+  if(crackSeed.length!==n){ crackSeed=[]; for(var i=0;i<n;i++) crackSeed.push(rnd(-1,1)); }
+
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  // 洋红辉光（加强：中心 0.34 → 0.62，宽度也加）
+  var glow=ctx.createLinearGradient(cx-half*4.2,0,cx+half*4.2,0);
+  glow.addColorStop(0,'rgba(255,45,156,0)');
+  glow.addColorStop(0.42,'rgba(255,45,156,0.34)');
+  glow.addColorStop(0.5,'rgba(255,45,156,0.62)');
+  glow.addColorStop(0.58,'rgba(255,45,156,0.34)');
+  glow.addColorStop(1,'rgba(255,45,156,0)');
+  ctx.fillStyle=glow; ctx.fillRect(cx-half*4.2,f.y,half*8.4,f.h);
+
+  // 白晕（宽、半透明，让裂缝在 2 米外也"亮"）
+  var halo=ctx.createLinearGradient(cx-half*1.6,0,cx+half*1.6,0);
+  halo.addColorStop(0,'rgba(255,255,255,0)');
+  halo.addColorStop(0.5,'rgba(255,255,255,0.55)');
+  halo.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=halo; ctx.fillRect(cx-half*1.6,f.y,half*3.2,f.h);
+
+  // 白裂缝本体（加粗到 3–6px）
+  ctx.strokeStyle='rgba(255,255,255,1)';
+  ctx.lineWidth=Math.max(3.0, Math.min(6.0, W*0.0042));
+  ctx.beginPath();
+  for(var i=0;i<=n;i++){
+    var y=f.y+f.h*(i/n);
+    var jitter=(crackSeed[i%n])*half*(0.5+0.5*Math.sin(performance.now()/700+i));
+    var surf=(G.state==='fight')? (G.surge.phase==='surge'?half*1.5:half) : half*0.8;
+    var x=cx + (i%2? 1:-1)*Math.abs(crackSeed[i%n])*surf*0.5 + jitter*0.12;
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+
+  // 分叉
+  ctx.lineWidth=Math.max(0.8, ctx.lineWidth*0.5);
+  for(var b=0;b<4;b++){
+    var by=f.y+f.h*((b+1)/5);
+    var dir=(b%2? 1:-1);
+    ctx.beginPath();
+    ctx.moveTo(cx,by);
+    ctx.lineTo(cx+dir*half*1.5, by+f.h*0.04);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawSparks(){
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  for(var i=0;i<G.sparks.length;i++){
+    var p=G.sparks[i];
+    ctx.globalAlpha=Math.max(0,p.life/p.max)*0.9;
+    ctx.fillStyle= (Math.random()<0.35)?MAGENTA:'#ffffff';
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.2832); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawForceBeam(f){
+  if(G.state!=='fight' || !G.fingerOn) return;
+  var cx=crackPx();
+  var fx=f.x+f.w*G.fingerX;
+  var dir=(G.side===TABS)?1:-1;
+  var ahead=(G.fingerX-G.crackX)*dir;
+  if(ahead<=0.01) return;
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  var a=clamp(ahead*2.4,0,1);
+  ctx.strokeStyle=(G.side===TABS?'rgba(86,255,155,':'rgba(238,242,245,')+(0.15+0.5*a)+')';
+  ctx.lineWidth=1.6+4.0*G.assist;
+  ctx.beginPath(); ctx.moveTo(cx,f.y+f.h*0.5); ctx.lineTo(fx,f.y+f.h*0.5); ctx.stroke();
+  // 手指标记
+  ctx.fillStyle=(G.side===TABS?GREEN:WHITE);
+  var m=Math.min(13, f.w*0.016);
+  ctx.beginPath();
+  ctx.moveTo(fx, f.y+f.h*0.5 - m);
+  ctx.lineTo(fx+m, f.y+f.h*0.5);
+  ctx.lineTo(fx, f.y+f.h*0.5 + m);
+  ctx.lineTo(fx-m, f.y+f.h*0.5);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+// ---------------- HUD ----------------
+function drawHUD(f){
+  var m=Math.min(W,H);
+
+  // 顶部时间
+  var by=Math.max(30, f.y*0.66);
+  var col = G.t<6?MAGENTA:(G.t<12?'#ffc24d':WHITE);
+  ctx.save();
+  ctx.font='800 '+(m*0.055)+'px ui-monospace,Menlo,monospace';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle = col;
+  var shown = G.t;
+  ctx.globalAlpha=0.95;
+  ctx.fillText(shown.toFixed(1), W*0.5, by);
+
+  // 阵营标签（左右角）
+  ctx.font='800 '+(m*0.020)+'px ui-monospace,Menlo,monospace';
+  ctx.globalAlpha= (!G.chosen)?0.8:(G.side===TABS?0.95:0.4);
+  ctx.fillStyle=GREEN; ctx.textAlign='left';
+  ctx.fillText('TABS \u2192', f.x+2, by);
+  ctx.globalAlpha= (!G.chosen)?0.8:(G.side===SPACES?0.95:0.4);
+  ctx.fillStyle=WHITE; ctx.textAlign='right';
+  ctx.fillText('\u00b7 SPACES', f.x+f.w-2, by);
+  ctx.restore();
+
+  // 已占领的旗帜线
+  if(G.state==='fight'||G.state==='over'){
+    var dir=(G.side===TABS)?1:-1;
+    var bx = 0.5+(G.banked-0.5)*dir;
+    var bpx=f.x+f.w*bx;
+    ctx.save();
+    ctx.globalAlpha=0.5;
+    ctx.strokeStyle=G.side===TABS?GREEN:WHITE;
+    ctx.lineWidth=1.4; ctx.setLineDash([7,7]);
+    ctx.beginPath(); ctx.moveTo(bpx,f.y); ctx.lineTo(bpx,f.y+f.h); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // 冲刺预警条（敌方一侧的横向光扫）
+  if(G.state==='fight' && G.surge.phase!=='idle'){
+    var enemy=TABS?SPACES:TABS;
+    var isEnemyTabs=(G.side!==TABS);
+    var s=G.surge;
+    var p = s.phase==='telegraph' ? (s.t/TELEGRAPH) : 1;
+    var hh = Math.max(4, f.h*0.006);
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha = s.phase==='telegraph' ? (0.25+0.55*p) : 0.85;
+    ctx.fillStyle = isEnemyTabs? GREEN : WHITE;
+    var yy = f.y + (s.phase==='telegraph' ? f.h*(1-p)*0.9 : f.h*0.08);
+    ctx.fillRect(f.x, yy, f.w, hh);
+    ctx.restore();
+  }
+}
+
+function drawAttractOverlay(f){
+  var m=Math.min(W,H);
+  ctx.save();
+  ctx.textAlign='center';
+  // 中间小标
+  ctx.globalAlpha=0.9;
+  ctx.font='800 '+(m*0.030)+'px ui-monospace,Menlo,monospace';
+  ctx.fillStyle='#ffffff';
+  ctx.fillText('TAB WARS', W*0.5, f.y+f.h*0.5 - m*0.055);
+  ctx.globalAlpha=0.55;
+  ctx.font='700 '+(m*0.017)+'px ui-monospace,Menlo,monospace';
+  ctx.fillText('DRAG THE CRACK  \u00b7  30s', W*0.5, f.y+f.h*0.5 + m*0.012);
+
+  // 全天战况
+  ctx.globalAlpha=0.85;
+  ctx.font='800 '+(m*0.020)+'px ui-monospace,Menlo,monospace';
+  ctx.fillStyle=GREEN; ctx.textAlign='right';
+  ctx.fillText('TABS '+G.tally.tabs, W*0.5-m*0.02, H-m*0.055);
+  ctx.fillStyle=WHITE; ctx.textAlign='left';
+  ctx.fillText(G.tally.spaces+' SPACES', W*0.5+m*0.02, H-m*0.055);
+
+  // 提示呼吸
+  ctx.globalAlpha=0.35+0.35*Math.abs(Math.sin(performance.now()/500));
+  ctx.fillStyle='#ffc24d'; ctx.textAlign='center';
+  ctx.font='700 '+(m*0.016)+'px ui-monospace,Menlo,monospace';
+  ctx.fillText('TOUCH TO PICK A SIDE', W*0.5, H-m*0.020);
+  ctx.restore();
+}
+
+function drawResult(f){
+  var m=Math.min(W,H);
+  ctx.save();
+  ctx.fillStyle='rgba(6,7,10,0.72)'; ctx.fillRect(0,0,W,H);
+  ctx.textAlign='center';
+  var win = G.result==='WIN';
+  var col = win ? (G.side===TABS?GREEN:WHITE) : MAGENTA;
+  ctx.font='800 '+(m*0.10)+'px ui-monospace,Menlo,monospace';
+  ctx.fillStyle=col;
+  ctx.fillText(G.result, W*0.5, H*0.44);
+  ctx.font='700 '+(m*0.020)+'px ui-monospace,Menlo,monospace';
+  ctx.globalAlpha=0.8; ctx.fillStyle='#cfd8e3';
+  var side=(G.side===TABS)?'YOU FOUGHT FOR TABS':'YOU FOUGHT FOR SPACES';
+  ctx.fillText(side, W*0.5, H*0.50);
+  ctx.globalAlpha=0.85;
+  ctx.font='800 '+(m*0.019)+'px ui-monospace,Menlo,monospace';
+  ctx.fillStyle=GREEN; ctx.textAlign='right';
+  ctx.fillText('TABS '+G.tally.tabs, W*0.5-m*0.02, H*0.60);
+  ctx.fillStyle=WHITE; ctx.textAlign='left';
+  ctx.fillText(G.tally.spaces+' SPACES', W*0.5+m*0.02, H*0.60);
+  ctx.textAlign='center';
+  ctx.globalAlpha=0.55+0.45*Math.abs(Math.sin(performance.now()/420));
+  ctx.fillStyle='#ffffff';
+  ctx.font='800 '+(m*0.018)+'px ui-monospace,Menlo,monospace';
+  ctx.fillText('TOUCH TO PLAY AGAIN', W*0.5, H*0.74);
+  ctx.restore();
+}
+
+function drawPost(){
+  // 扫描线
+  ctx.save();
+  ctx.globalAlpha=0.055; ctx.fillStyle='#000';
+  for(var y=0;y<H;y+=3) ctx.fillRect(0,y,W,1.4);
+  ctx.restore();
+  // 暗角
+  var vg=ctx.createRadialGradient(W*0.5,H*0.5,Math.min(W,H)*0.32,W*0.5,H*0.5,Math.max(W,H)*0.8);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.62)');
+  ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+  // 命中闪光
+  if(G.flash>0){ ctx.fillStyle='rgba(255,255,255,'+(G.flash*0.16)+')'; ctx.fillRect(0,0,W,H); }
+}
+
+// ---------------- loop ----------------
+var last=0;
+function frame(ts){
+  if(!last) last=ts;
+  var dt=(ts-last)/1000; last=ts;
+  if(dt>0.05) dt=0.05; if(dt<0) dt=0;
+  update(dt); draw();
+  requestAnimationFrame(frame);
+}
+
+resize();
+G.state='attract'; G.lastInput=performance.now();
+requestAnimationFrame(frame);
+
+// ---------------- probe ----------------
+window.__probe=function(){
+  return {
+    state:G.state, t:+G.t.toFixed(2), chosen:G.chosen,
+    crackX:+G.crackX.toFixed(4), side:G.side===TABS?'tabs':'spaces',
+    picked:G.picked, assist:+G.assist.toFixed(3),
+    banked:+G.banked.toFixed(4),
+    surge:{phase:G.surge.phase, t:+G.surge.t.toFixed(2), force:+enemyForce().toFixed(2)},
+    result:G.result, tally:G.tally, fingerOn:G.fingerOn,
+    field:field()
+  };
+};
+window.__setSide=function(s){ G.side=(s==='spaces')?SPACES:TABS; };
+try{ var mm=/[?&]dur=([0-9.]+)/.exec(location.search); if(mm){ DUR=parseFloat(mm[1]); G.t=DUR; } }catch(e){}
+})();
+</script>
+</body>
+</html>
