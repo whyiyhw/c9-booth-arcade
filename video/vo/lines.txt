@@ -1,0 +1,8 @@
+Bug Bash: a thirty-second game for a Cloud9 booth.
+Fix one bug, two spawn. Walk up, click, survive.
+Keycap bug: one click chains the board.
+The last ten seconds, the board starts failing.
+Ninety-one fixed. One bug still gets away.
+Built in WebStorm. The repo carries the project config and its inspection output.
+Convention Wi-Fi dies. This is one file, offline.
+Public repo, MIT. It runs on any laptop at the stand.
