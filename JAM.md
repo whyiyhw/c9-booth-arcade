@@ -62,8 +62,11 @@
 | 项 | 路径 / 地址 |
 |---|---|
 | 主线版本 | `prototypes/bugbash-v6/index.html`（单文件 23.5 KB，自包含） |
-| 线上 | `http://<booth-host>:8175/prototypes/bugbash-v6/` |
-| 对比页 | `http://<booth-host>:8175/prototypes/` |
+| **公开仓库** | https://github.com/whyiyhw/c9-booth-arcade（public，MIT） |
+| **公网 demo** | https://whyiyhw.github.io/c9-booth-arcade/ （GitHub Pages） |
+| 直接玩 | https://whyiyhw.github.io/c9-booth-arcade/prototypes/bugbash-v6/index.html |
+| 原型对比页 | https://whyiyhw.github.io/c9-booth-arcade/prototypes/ |
+| JetBrains 证据 | `.idea/`（WebStorm 项目配置）+ `docs/ide/`（WebStorm 离线 inspection 输出） |
 | 版本演进 | V1 存档 / V2 结算彩蛋 / V3 苍蝇拍 / V5 特殊虫+掉落 / **V6 三档难度（主线）** |
 | 实验记录 | `EXPERIMENTS.md`（实验 #1–#8） |
 | 盲测记录表 | `docs/BLINDTEST-BUG-BASH.md` |
@@ -91,8 +94,8 @@
 
 **合规项（不做就交不上去，不是优化）**
 
-1. **公开仓库 + 开源协议文件** —— 当前本仓**没有任何 remote**，`git remote -v` 为空；也没有 LICENSE 文件。规则要求「public and open source、license 在 About 区可见」。
-2. **JetBrains 工具的实际使用证据** —— 官方要求「用至少一个 JetBrains 工具构建」，且**鼓励提交 `.idea` / `.junie` / `.air`**。当前 `.junie/` 是空目录，本机没装 JetBrains IDE，**没有一行代码是在 JetBrains 里写的**。
+1. ~~**公开仓库 + 开源协议文件**~~ → 已做：https://github.com/whyiyhw/c9-booth-arcade，MIT，About 区可见。
+2. ~~**JetBrains 工具的实际使用证据**~~ → 已做：装 WebStorm 2026.3，在 IDE 里打开本仓生成 `.idea/`（已提交），并用 WebStorm 自己的 `inspect` CLI 跑了一轮离线检查，输出进了 `docs/ide/`。
 3. **英文材料** —— 描述、视频、测试说明都要英文。
 
 **交付项**
@@ -100,7 +103,7 @@
 4. **YouTube 演示视频 ≤ 3 分钟**（含实拍、英文、无第三方音乐）
 5. **文字描述（讲功能 + 讲怎么用了 JetBrains 工具）**
 6. **Methodology Write-up**
-7. **评委可跑的 demo 链接**（现在是 tailnet 内网地址，评委访问不到）
+7. ~~**评委可跑的 demo 链接**~~ → 已做：GitHub Pages `https://whyiyhw.github.io/c9-booth-arcade/`
 
 **优化项（合规了以后再说）**
 
