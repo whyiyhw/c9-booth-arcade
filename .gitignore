@@ -10,3 +10,8 @@ dist/
 .idea/queries/
 .idea/dataSources/
 .idea/dataSources.local.xml
+
+# Video pipeline intermediates (raw captures + the gflow clips live outside the repo)
+video/raw/*.webm
+video/raw/*.mp4
+video/*.mp4

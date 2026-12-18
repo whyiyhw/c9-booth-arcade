@@ -1,0 +1,62 @@
+{
+ "01": {
+  "text": "This is a mechanical keyboard. Something is eating it.",
+  "start": 0.6,
+  "dur": 3.19,
+  "end": 3.79
+ },
+ "02": {
+  "text": "Bug Bash. A thirty second mini game for a booth.",
+  "start": 4.3,
+  "dur": 3.15,
+  "end": 7.45
+ },
+ "03": {
+  "text": "Nobody reads instructions. They just touch it.",
+  "start": 9.2,
+  "dur": 2.92,
+  "end": 12.12
+ },
+ "04": {
+  "text": "Fix one. Get two.",
+  "start": 17.5,
+  "dur": 1.72,
+  "end": 19.22
+ },
+ "05": {
+  "text": "Every bug you kill splits into two smaller ones. The smallest die for good, so you can actually save the board.",
+  "start": 20.6,
+  "dur": 6.56,
+  "end": 27.16
+ },
+ "06": {
+  "text": "At nineteen seconds the escape key blows off, and the whole thing comes apart.",
+  "start": 30.5,
+  "dur": 4.52,
+  "end": 35.02
+ },
+ "07": {
+  "text": "That is what a clean run still looks like.",
+  "start": 56.2,
+  "dur": 2.18,
+  "end": 58.38
+ },
+ "68": {
+  "text": "It runs on a phone at the same frame rate. One file. No network.",
+  "start": 62.0,
+  "dur": 4.36,
+  "end": 66.36
+ },
+ "08": {
+  "text": "Built in WebStorm. The project config, and the IDE's own inspection output, are both in the repo.",
+  "start": 74.2,
+  "dur": 6.02,
+  "end": 80.22
+ },
+ "09": {
+  "text": "Bug Bash. Cloud9 x JetBrains. Category three.",
+  "start": 82.0,
+  "dur": 3.93,
+  "end": 85.93
+ }
+}
