@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BUG BASH — FIX ONE. GET TWO.</title>
+<meta name="description" content="A 30-second booth mini-game. Swat the bugs eating a mechanical keyboard; every bug you kill splits into two smaller ones.">
+<meta property="og:title" content="BUG BASH — FIX ONE. GET TWO.">
+<meta property="og:description" content="A 30-second booth mini-game for the Cloud9 x JetBrains hackathon. Every bug you kill splits into two.">
+<meta property="og:image" content="prototypes/bugbash-v6/idle.png">
+<link rel="icon" href="data:,">
+<style>
+  :root{--paper:#f2efe5;--ink:#181916;--red:#ff4916;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:'Helvetica Neue',Arial,system-ui,-apple-system,sans-serif;
+    min-height:100dvh;display:flex;flex-direction:column;}
+  header{padding:4vh 5vw 0;}
+  .brand{font:700 clamp(11px,1.2vw,14px)/1 ui-monospace,Menlo,Consolas,monospace;
+    letter-spacing:.16em;}
+  h1{margin:clamp(14px,2vh,26px) 0 0;font-size:clamp(40px,9vw,104px);line-height:.92;
+    font-weight:900;letter-spacing:-.02em;}
+  .tag{display:inline-block;margin-top:clamp(10px,1.6vh,18px);background:var(--red);color:var(--ink);
+    font:800 clamp(11px,1.15vw,15px)/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.1em;
+    padding:.8em 1.1em;}
+  main{flex:1;display:grid;grid-template-columns:1fr;gap:clamp(16px,3vw,40px);
+    padding:clamp(18px,3vh,40px) 5vw;align-items:start;max-width:1400px;width:100%;margin:0 auto;}
+  @media(min-width:860px){main{grid-template-columns:minmax(280px,.9fr) 1.25fr;align-items:center;}}
+  .lede{font-size:clamp(14px,1.35vw,17px);line-height:1.75;max-width:46ch;color:#3a3b36;}
+  .lede b{color:var(--ink);}
+  .play{display:inline-flex;align-items:center;gap:.7em;margin-top:clamp(16px,2.4vh,26px);
+    background:var(--ink);color:var(--paper);text-decoration:none;
+    font:800 clamp(13px,1.3vw,16px)/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;
+    padding:1.15em 1.6em;border-radius:3px;transition:transform .14s ease;}
+  .play:hover{transform:translateY(-3px);}
+  .alt{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;}
+  .alt a{font:700 clamp(10px,1vw,12px)/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;
+    color:#6b6d64;text-decoration:none;border:1px solid #cfcabd;border-radius:3px;padding:.9em 1em;}
+  .alt a:hover{color:var(--ink);border-color:var(--ink);}
+  .shot{position:relative;border:1px solid #d6d1c3;background:#ded9cb;overflow:hidden;border-radius:4px;}
+  .shot img{display:block;width:100%;height:auto;}
+  .shot a{position:absolute;inset:0;}
+  .shot .hint{position:absolute;left:14px;bottom:12px;
+    font:800 clamp(9px,.95vw,11px)/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;
+    background:var(--red);color:var(--ink);padding:.7em .9em;}
+  footer{padding:0 5vw 4vh;color:#6b6d64;
+    font:600 clamp(10px,1vw,12px)/1.9 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;}
+  footer a{color:#6b6d64;}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">CLOUD9 &nbsp;&times;&nbsp; JETBRAINS &nbsp;·&nbsp; CATEGORY 3</div>
+  <h1>BUG<br>BASH</h1>
+  <div class="tag">FIX ONE. GET TWO.</div>
+</header>
+
+<main>
+  <div>
+    <p class="lede">
+      A mechanical keyboard is being eaten alive. You swat the bugs.
+      <b>Every bug you kill splits into two smaller ones.</b>
+      30 seconds. Three difficulties. Built in WebStorm.
+    </p>
+    <a class="play" href="prototypes/bugbash-v6/index.html">&#9654;&nbsp; PLAY BUG BASH</a>
+    <div class="alt">
+      <a href="prototypes/index.html">PROTOTYPE INDEX</a>
+      <a href="https://github.com/whyiyhw/c9-booth-arcade">SOURCE</a>
+      <a href="README.md">README</a>
+    </div>
+  </div>
+  <div class="shot">
+    <img src="prototypes/bugbash-v6/idle.png" alt="BUG BASH idle screen — a beetle on a mechanical keyboard">
+    <a href="prototypes/bugbash-v6/index.html" aria-label="Play BUG BASH"></a>
+    <span class="hint">TAP THE BUG TO START</span>
+  </div>
+</main>
+
+<footer>
+  Single self-contained HTML file &middot; no CDN, no external assets, no network calls &middot; MIT licensed.
+</footer>
+</body>
+</html>
