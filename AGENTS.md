@@ -112,7 +112,7 @@ curl -s http://127.0.0.1:18799/health                       # {"ready":true,...}
 
 1. 跑完 Playwright 自测（不动脑必输 / 会玩能涨 / 60 秒闭环 / 手机端 360×740 与 390×844 / console 零报错 / 帧率）。
 2. 把 5 行假设 + 实测数据写进 `EXPERIMENTS.md`（含 PASS/FAIL 与关键数字，不写"体验不错"这种话）。
-3. 本地预览地址必须全 tailnet 可用：`python3 -m http.server 8175 --bind 0.0.0.0`，给用户 `http://100.80.25.74:8175/prototypes/`。
+3. 本地预览地址必须全 tailnet 可用：`python3 -m http.server 8175 --bind 0.0.0.0`，给用户 `http://<booth-host>:8175/prototypes/`。
 4. **不擅自 `git commit`**：改完 → 用户看过 → 用户说了才提交。
 
 ## 硬约束（违反即返工）

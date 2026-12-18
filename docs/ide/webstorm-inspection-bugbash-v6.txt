@@ -1,0 +1,3 @@
+  ./prototypes/bugbash-v6/index.html:35     [STYLE_SUGGESTION] British roots ending with '-our' usually have '-or' in American English
+  ./prototypes/bugbash-v6/index.html:156     [WARNING] Comma expression
+  ./prototypes/bugbash-v6/index.html:341     [WARNING] Bitwise operator used
