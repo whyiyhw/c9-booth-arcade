@@ -81,7 +81,8 @@ gflow models                    # 可用模型与别名
 必须送一轮盲审的两类时刻：
 
 1. **评审提交前**：参赛描述文案、视频脚本、`README`/Devpost 页面文字——属于「对外文案」。
-2. **架构级改动前**：三个原型里择一深挖并重写核心循环、打包成正式交付物、与 JetBrains 工程化（`.junie/guidelines.md`、`.run/`）对接。
+2. **架构级改动前**：三个原型里择一深挖并重写核心循环、打包成正式交付物、与 JetBrains 工程化对接。
+   > 2026-12-18：`.junie/` 已删除（它此前是空目录，git 不会提交空目录，等于证据不存在）。`.run/` 也不存在。当前 JetBrains 证据靠 **WebStorm + 已提交的 `.idea/` + `docs/ide/` 四份 inspection 输出**（12-17 reduced profile / 12-18 default profile 两次运行，`[ERROR]` 数 0 vs 101 的差异和复现命令写在 README 与 `AI_SHOWCASE.md` § 5），已满足官方「至少一个 JetBrains 工具」的门槛。想要更深的证据得真跑 Junie（需要站主在浏览器登 JetBrains 账号，Lite 档免费）。
 
 可以豁免、但**必须在交付说明里写 `[未外审]`**：阶段 A 灰盒迭代、本地 WIP 草稿、纯参数调优、Playwright 自测脚本本身。
 

@@ -66,7 +66,7 @@
 | **公网 demo** | https://whyiyhw.github.io/c9-booth-arcade/ （GitHub Pages） |
 | 直接玩 | https://whyiyhw.github.io/c9-booth-arcade/prototypes/bugbash-v6/index.html |
 | 原型对比页 | https://whyiyhw.github.io/c9-booth-arcade/prototypes/ |
-| JetBrains 证据 | `.idea/`（WebStorm 项目配置）+ `docs/ide/`（WebStorm 离线 inspection 输出） |
+| JetBrains 证据 | `.idea/`（WebStorm 项目配置）+ `docs/ide/`（四份 WebStorm 离线 inspection 输出：12-17 reduced profile 与 12-18 default profile 两次运行，各出整仓 + 本构建单文件；两次 `[ERROR]` 数 0 vs 101 的原因与复现命令见 README § Build with JetBrains） |
 | 版本演进 | V1 存档 / V2 结算彩蛋 / V3 苍蝇拍 / V5 特殊虫+掉落 / **V6 三档难度（主线）** |
 | 实验记录 | `EXPERIMENTS.md`（实验 #1–#8） |
 | 盲测记录表 | `docs/BLINDTEST-BUG-BASH.md` |
@@ -95,7 +95,7 @@
 **合规项（不做就交不上去，不是优化）**
 
 1. ~~**公开仓库 + 开源协议文件**~~ → 已做：https://github.com/whyiyhw/c9-booth-arcade，MIT，About 区可见。
-2. ~~**JetBrains 工具的实际使用证据**~~ → 已做：装 WebStorm 2026.3，在 IDE 里打开本仓生成 `.idea/`（已提交），并用 WebStorm 自己的 `inspect` CLI 跑了一轮离线检查，输出进了 `docs/ide/`。
+2. ~~**JetBrains 工具的实际使用证据**~~ → 已做：装 WebStorm 2026.3，在 IDE 里打开本仓生成 `.idea/`（已提交），并用 WebStorm 自己的 `inspect.sh` 跑了两次离线检查（reduced profile 与 default profile），四份输出全部进了 `docs/ide/`。两个 profile 的 `[ERROR]` 数不一致（0 vs 101），已在 README 与 `AI_SHOWCASE.md` § 5 写明是哪些 inspection 被关掉造成的，以及怎么复现。注意：这抬的是「有没有用」，不是「用得多深」——深度靠 `AI_SHOWCASE.md`。
 3. **英文材料** —— 描述、视频、测试说明都要英文。
 
 **交付项**

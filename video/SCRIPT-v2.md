@@ -1,4 +1,12 @@
-# Demo video — script v2 (post-review)
+# Demo video — script v2 (superseded by `SCRIPT-v4.md`)
+
+> **Status: superseded twice** (v3, then v4 — the film that shipped is
+> `video/bugbash-demo-v4.mp4`). Kept as the record of what v2 said and why it was
+> rejected. Two claims in it are wrong against the committed evidence and were dropped
+> in v3/v4: *"one tap clears five"* (the code caps the chain at 5 but the filmed pickup
+> varies — see `SCRIPT-v3.md` item 4), and *"three inspections"* / *"three findings, no
+> errors"* (true only of a one-file, reduced-profile run; the default profile reports 102
+> on that file — see `AI_SHOWCASE.md` § 5).
 
 Supersedes `vo-cues.json` (v1, 1:26, graded 13/25 by external blind review).
 Target: **~48 s**, 1920×1080, English VO, no third-party audio.

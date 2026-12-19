@@ -1,0 +1,132 @@
+Style (Proofreading)
+  Identifies and highlights issues with writing style in your text. To view and update your current writing style settings, go to
+  Settings | Editor | Natural Languages | Grammar and Style.
+  Inspection ID: GrazieStyle
+
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:35     [STYLE_SUGGESTION] British roots ending with '-our' usually have '-or' in American English
+
+Unused global symbol (JavaScript and TypeScript | Unused symbols)
+  Reports an unused globally accessible public function, variable, class, or property.
+  Inspection ID: JSUnusedGlobalSymbols
+
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:22      [WARNING] Unused constant screenCanvas
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:22      [WARNING] Unused constant ctx
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant ink
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant paper
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant red
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant pi
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant tau
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant sin
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant cos
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant abs
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant min
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant max
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant sqrt
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:23      [WARNING] Unused constant pow
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:24      [WARNING] Unused local variable g
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:24      [WARNING] Unused local variable seed
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:24      [WARNING] Unused local variable rand
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:25      [WARNING] Unused function layer
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:26      [WARNING] Unused function box
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:27      [WARNING] Unused function oval
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:28      [WARNING] Unused function line
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:29      [WARNING] Unused function type
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:34      [WARNING] Unused function grad
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:36      [WARNING] Unused function shell
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:55      [WARNING] Unused local variable body
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:59      [WARNING] Unused local variable sprites
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable W
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable H
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable D
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable S
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable tall
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable bg
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable playbg
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable heroX
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable heroY
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable heroSize
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable unit
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:82      [WARNING] Unused local variable ceiling
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:83      [WARNING] Unused function cap
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:91      [WARNING] Unused constant keys
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:92      [WARNING] Unused function depress
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:97      [WARNING] Unused function keyboardFeedback
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:119     [WARNING] Unused function strikeArt
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:140     [WARNING] Unused function board
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:159     [WARNING] Unused function resize
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:166     [WARNING] Unused function beetle
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:172     [WARNING] Unused constant levels
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:173     [WARNING] Unused constant modes
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:178     [WARNING] Unused local variable mode
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:178     [WARNING] Unused local variable returnAt
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:182     [WARNING] Unused local variable erupted
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable state
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable t
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable age
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable timer
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable bugs
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable effects
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable fixed
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable born
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable damage
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable result
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable next
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:183     [WARNING] Unused local variable serial
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:184     [WARNING] Unused function hand
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:191     [WARNING] Unused function idle
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:208     [WARNING] Unused constant gold
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:208     [WARNING] Unused constant ice
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:209     [WARNING] Unused local variable drops
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:209     [WARNING] Unused local variable arcs
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:209     [WARNING] Unused local variable frost
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:209     [WARNING] Unused local variable clock
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:209     [WARNING] Unused local variable wave
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:209     [WARNING] Unused local variable lootCount
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:209     [WARNING] Unused local variable origin
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:210     [WARNING] Unused function emblem
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:217     [WARNING] Unused function insect
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:241     [WARNING] Unused function dropRadius
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:242     [WARNING] Unused function pickup
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:245     [WARNING] Unused function collect
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:257     [WARNING] Unused function lootArt
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:283     [WARNING] Unused function spawn
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:287     [WARNING] Unused function splat
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:295     [WARNING] Unused function hit
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:310     [WARNING] Unused function tap
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:321     [WARNING] Unused constant mouse
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:322     [WARNING] Unused function reach
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:323     [WARNING] Unused function target
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:329     [WARNING] Unused function resetMouse
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:330     [WARNING] Unused function hideMouse
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:335     [WARNING] Unused function move
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:373     [WARNING] Unused function swatter
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:413     [WARNING] Unused function step
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:451     [WARNING] Unused function play
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:521     [WARNING] Unused local variable previous
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:522     [WARNING] Unused function loop
+
+Comma expression (JavaScript and TypeScript | Potentially undesirable code constructs)
+  Reports a comma expression. Such
+  expressions are often a sign of overly clever code, and may lead to subtle bugs.
+  Comma expressions in the initializer or in the update section of for
+  loops are ignored.
+  Inspection ID: CommaExpressionJS
+
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:156     [WARNING] Comma expression
+
+Bitwise operator usage (JavaScript and TypeScript | Bitwise operation issues)
+
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:341     [WARNING] Bitwise operator used
+
+Unused selector (CSS)
+  Reports a CSS class or an element IDs that appears in selectors but is not used in HTML.
+  Note that complete inspection results are available only when running it via Code | Inspect Code or
+  Code | Analyze Code | Run Inspection by Name.
+  Due to performance reasons, style sheet files are not inspected on the fly.
+  Inspection ID: CssUnusedSymbol
+
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:5      [WARNING] Selector levels is never used
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:6      [WARNING] Selector levels is never used
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:14     [WARNING] Selector levels is never used
+  file://$USER_HOME$/code/github/whyiyhw/c9-booth-arcade/prototypes/bugbash-v6/index.html:15     [WARNING] Selector levels is never used
+

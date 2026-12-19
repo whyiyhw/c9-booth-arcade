@@ -1,4 +1,12 @@
-# Demo video — script v3 (final)
+# Demo video — script v3 (superseded by `SCRIPT-v4.md`)
+
+> **Status: superseded.** The film that shipped is `video/bugbash-demo-v4.mp4`, cut to
+> `SCRIPT-v4.md`. This file is kept as the record of what v3 said and why. One claim in
+> it did not survive: shot 6's VO here reads *"three findings, no errors"* (shot list,
+> shot 6; and the last row of the numbers table). That was true of the **one-file,
+> reduced-profile** inspection only — the same source re-run under WebStorm's default
+> profile reports 102 on that file, so v4 removed the line and narrates only what the
+> repo holds. See `SCRIPT-v4.md` § "What changed from v3" and `AI_SHOWCASE.md` § 5.
 
 Replaces `vo-cues.json` (v1, 1:26 → 13/25 blind review) and supersedes `SCRIPT-v2.md`
 (the draft that blind review returned 15/25 on). **Picture 37.3 s.** Every cut is a

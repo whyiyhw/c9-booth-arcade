@@ -6,7 +6,12 @@
 |---|---|
 | `SCRIPT-v2.md` | 48 s draft — blind review 15/25, kept as the record of what was rejected |
 | `SCRIPT-v3.md` | 37.3 s draft — blind review 15/25, kept for the defect trail |
-| **`SCRIPT-v4.md`** | **35.3 s, shootable.** Fixes every finding v3's review confirmed, documents the one it got wrong. This is the cut to build. |
+| **`SCRIPT-v4.md`** | **35.3 s, built.** Fixes every finding v3's review confirmed, documents the one it got wrong. `bugbash-demo-v4.mp4` is the cut — see "Measured (v4)" below. |
+
+**`video/*.mp4` and `video/raw/*.mp4` are git-ignored**, so none of the finished films or
+the raw captures are in this repository — only the scripts, the VO cues, and the build
+script are. Rebuilding needs the captures back; `rec_all.js` is committed so they can be
+re-made.
 
 ## v1 — what is in it, and where each second comes from
 
@@ -34,9 +39,14 @@ python3 build-v4.py
 Writes `bugbash-demo-v4.mp4`. 35.3 s, 1920×1080, H.264 + AAC. Inputs:
 
 - `raw/take-round.mp4` — the Playwright capture of one HARD round (1280×720@30)
-- `raw/take-webstorm.mp4` — the WebStorm screen recording (2560×1440@30), cropped to
-  `1400×1000 @ (495,235)` so no browser tab or desktop can leak into the frame
-- `/tmp/v4cards/` — `title-tag.png`, `card-offline.png`, `card-end.png`
+- `raw/take-webstorm-v5.mp4` — the WebStorm screen recording (49.97 s, 1920×1080@30),
+  cropped to the WebStorm client area `1843×1050 @ (0,29)` so the menu bar, wallpaper and
+  Dock never enter the frame. The 2560×1440 `raw/take-webstorm.mp4` it replaces is
+  superseded (Snipaste's hover tooltip was in its top-right corner)
+- `/tmp/v4cards/` — `title-tag.png`, `card-offline.png`, `card-end.png`, rendered by
+  `v4cards.js` (committed; needs Playwright, set `PLAYWRIGHT_MODULE` if it is not installed
+  here): `PLAYWRIGHT_MODULE=… node v4cards.js`
+- `/tmp/bbart/bed-quiet.wav` — not committed, see the audio note below
 
 No gflow footage, no AI clips, no third-party audio.
 
@@ -47,18 +57,24 @@ No gflow footage, no AI clips, no third-party audio.
 | 3 | 8.0 | 11.3 | `R 12.2–15.5` |
 | 4 | 11.3 | 15.0 | `R 24.0–27.7` |
 | 5 | 15.0 | 19.3 | `R 30.8–35.13` |
-| 6 | 19.3 | 26.8 | `W 25.6–33.1`, cropped, push-in 1.00× → 1.18× |
+| 6 | 19.3 | 26.8 | `W 27.3–34.8`, cropped, push-in 1.00× → 1.16× |
 | 7 | 26.8 | 30.8 | `card-offline.png` (still — the real Wi-Fi-off capture is still missing) |
 | 8 | 30.8 | 35.3 | `card-end.png` |
 
-Shot 6 needs the push: the take is near-static (the only real UI events are at 16.03 s and
-19.20 s; everything else is the caret blinking, 3 px). Without it the shot measures 0.00
-per-frame diff and reads as a stalled render. With it, 2.78.
+Shot 6 needs the push: the current take (v5) has exactly one real UI event, at 29.00 s
+(the CSS row turns blue and the right pane fills); everything else is the caret blinking.
+The cut puts that event at film 21.03 and falls back on the push-in. Measured per-frame
+diff over the 7.5 s shot: mean 1.59; after the 0.25 s fade-in the minimum is 0.42 (the two
+0.00 diffs are inside the fade itself). The superseded 2560×1440
+take was the same story with its two events at 16.03 s and 19.20 s (mean diff 2.78);
+it was replaced because of the Snipaste tooltip, not because of the picture.
 
 Audio: 8 Edge-TTS lines at each shot's start, `bed-quiet.wav` under shots 6–8, whole track at
-−16.0 LUFS with `alimiter=0.95` (measured I −16.0 LUFS, LRA 3.3 LU, peak −1.3 dB).
-`vo/l1.mp3` … `vo/l8.mp3` are generated, not committed — see `vo/lines.txt` for the exact text
-and the "gflow's audio path" note below for how they were made.
+−16.0 LUFS with `alimiter=0.95` (measured on the 12-19 cut: I −16.0 LUFS, LRA 2.9 LU, peak −1.3 dB).
+`vo/l1.mp3` … `vo/l8.mp3` **are committed** (the cut depends on them, and they are small),
+together with `vo/lines.txt`; the "gflow's audio path" note below says how they were made.
+`bed-quiet.wav` is **not** committed — `build-v4.py` reads it from `/tmp/bbart/`, and its
+ffmpeg `lavfi` recipe is in the note below.
 
 ## Rebuild (v1 — superseded)
 
@@ -82,6 +98,9 @@ Two separate blockers, and only one of them still stands:
   *sound effects* (needs `ELEVENLABS_API_KEY`, empty on this machine). There is no Lyria
   command, so nothing on this machine can make a score. The bed stays synthesised locally
   with ffmpeg (`lavfi` sine + brown noise + slow tremolo).
+  **The exact ffmpeg invocation was not saved** — `bed-quiet.wav` is 86.0 s of 48 kHz
+  s16 stereo sitting in `/tmp/bbart/`, and its recipe exists only as that one-line
+  description. Re-generating it means re-deriving the command, not re-running one.
 - **Gemini TTS**: `gflow voice tts --provider gemini` needs `GFLOW_CLI_GEMINI_TTS_API_KEY`,
   a Google AI Studio key. A Google One AI Pro subscription pays for Flow *credits* (1020
   currently) and gives access to the 30 Gemini voices in `gflow character voices` —
@@ -103,11 +122,11 @@ parts are generated and which are synthesised.
 |---|---|
 | Duration | 35.33 s (cap is 180 s) |
 | Container | H.264 1920×1080 30 fps, AAC 48 kHz stereo, `+faststart` |
-| Loudness | I **−16.0 LUFS**, LRA 3.3 LU, peak **−1.3 dB** |
+| Loudness | I **−16.0 LUFS**, LRA 2.9 LU, peak **−1.3 dB** |
 | No black frames | `blackdetect d=0.15 pix_th=0.10` → none |
-| Browser/desktop leak | per-second OCR, t=1…35: `Inbox/YouTube/BUTLER/Gemini/Gmail/Chrome/Run inspection` → 0 hits |
-| Shot 6 moves | per-frame diff mean 2.78 (was 0.00 without the push-in) |
-| Every VO line lands | measured per shot: −20.2 / −20.6 / −20.1 / −20.3 / −20.0 / −19.9 / −17.6 / −18.7 dB, all inside their window |
+| Browser/desktop leak | per-second OCR, t=1…35: `Inbox/YouTube/BUTLER/Gemini/Gmail/Chrome/Run inspection/Snipaste/hotkey` → 0 hits |
+| Shot 6 moves | per-frame diff mean 1.59, min 0.42 (was 2.78 on the superseded 2560×1440 take) |
+| Every VO line lands | measured per shot on the 12-19 cut: −20.2 / −20.6 / −20.1 / −20.2 / −20.0 / −19.9 / −17.6 / −18.8 dB, all inside their window; line 6 (5.5 s) ends by 24.9 s, leaving the rest of shot 6 to the bed |
 
 ## Measured (v1 — superseded)
 

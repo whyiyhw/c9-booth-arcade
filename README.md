@@ -67,19 +67,42 @@ Built in **WebStorm 2026.3** on macOS. The `.idea/` project configuration is com
 alongside the source as evidence (JetBrains project files, module + VCS mappings, read
 straight from the repo).
 
-A full **offline inspection** run through WebStorm's own `inspect` CLI is checked in under
-[`docs/ide/`](docs/ide/):
+A full **offline inspection** run through WebStorm's own `inspect.sh` CLI is checked in
+under [`docs/ide/`](docs/ide/). There are **four dumps from two runs**, because the first
+one did not reproduce:
 
-- [`webstorm-inspection-20261217.txt`](docs/ide/webstorm-inspection-20261217.txt) — whole repo
-- [`webstorm-inspection-bugbash-v6.txt`](docs/ide/webstorm-inspection-bugbash-v6.txt) — this build only
+| File | Run | Reports | Profile |
+|---|---|---|---|
+| [`webstorm-inspection-20261217.txt`](docs/ide/webstorm-inspection-20261217.txt) | 2026-12-17, whole repo | 665 | reduced |
+| [`webstorm-inspection-bugbash-v6.txt`](docs/ide/webstorm-inspection-bugbash-v6.txt) | 2026-12-17, this build only | 3 | reduced |
+| [`webstorm-inspection-20261218-default-profile.txt`](docs/ide/webstorm-inspection-20261218-default-profile.txt) | 2026-12-18, whole repo | 1,709 | default |
+| [`webstorm-inspection-bugbash-v6-20261218-default-profile.txt`](docs/ide/webstorm-inspection-bugbash-v6-20261218-default-profile.txt) | 2026-12-18, this build only | 102 | default |
 
-Three findings on the shipping build, all deliberate:
+"reduced" is inferred from each dump's own `Inspection ID:` list, not from a recorded profile
+name: the 12-17 pair is missing `JSUnusedGlobalSymbols` and `CssUnresolvedCustomProperty`, both
+of which the 12-18 pair lists. Two inspections were off; that is the whole difference.
+
+The 12-17 run reported **zero `[ERROR]`**. The same source tree, re-run on 12-18 under
+WebStorm's default profile, reports **101** — and all 101 are `CssUnresolvedCustomProperty`
+on lines that use a `var(--…)` declared in the same file. The two counts are in exact
+1:1 correspondence with the `var(--…)` occurrences in the repo (79 + 11 + 11), so not one
+error exists that is not that false positive. The earlier run's own `Inspection ID:` list
+does not contain that inspection, which is why the two counts differ. Both numbers are
+committed; neither is hidden.
+
+Of the **102 reports on this build, 99 are false positives** — 95 "unused" JS symbols, and
+every one of the 95 appears at least twice in the 528-line file, i.e. a declaration plus a
+reference somewhere (`screenCanvas`: declared at line 22, used at 141, 160, 330, 332, 375)
+— plus 4 `#levels` selectors the markup uses at line 18. **3 are real, all deliberate:**
 
 | Line | Finding | Decision |
 |---|---|---|
 | 35 | British `-our` spelling in a comment (`colour`) | cosmetic, kept |
 | 156 | Comma expression in a single-line render loop | intentional loop packing for byte size |
 | 341 | Bitwise `e.buttons & 1` | required by the Pointer Events spec to test the primary button |
+
+So the claim here is not "0 errors, 3 findings." Commands to reproduce both runs — and the
+disagreement between them — are in [`AI_SHOWCASE.md`](AI_SHOWCASE.md) § 6.
 
 ## Verification
 
@@ -121,11 +144,24 @@ prototypes/
 docs/
   BLINDTEST-BUG-BASH.md    blind-test record sheet
   COMPETITION-GAPS.md      submission compliance audit
-  ide/                     WebStorm inspection output
+  ide/                     four WebStorm inspection dumps (two runs, two profiles)
 EXPERIMENTS.md            eight rounds of hypothesis + measured results
 JAM.md                    one-page submission facts
 HANDOFF-ASTRA.md          the hand-off that moved the build to a second machine
+AI_SHOWCASE.md            which AI agent did which job, and the claim we removed
+video/
+  SCRIPT-v4.md             the film's shot list, VO, and every claim's source
+  build-v4.py              the build script (ffmpeg + the 8 VO cues)
+  v4cards.js               renders the three stills the cut uses
+  vo/l1..l8.mp3, lines.txt the committed narration cues
 ```
+
+The finished film itself (`video/bugbash-demo-v4.mp4`, 35.3 s, 21 MB) is **not in the
+repository** — `video/*.mp4` is git-ignored, and so are the raw screen captures in
+`video/raw/`. What *is* committed is everything that makes the cut reproducible: the shot
+list with its timecodes (`SCRIPT-v4.md`), the eight VO cues (`vo/l1.mp3` … `l8.mp3` +
+`vo/lines.txt`), and the build script (`build-v4.py`). Rebuilding needs the raw captures
+back in `video/raw/`; [`video/README.md`](video/README.md) says how they were made.
 
 ## Licence
 

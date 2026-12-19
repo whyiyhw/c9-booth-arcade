@@ -36,24 +36,22 @@
 
 > Include a text description ... and demonstrates use of the required technology: at least one JetBrains tool, such as a JetBrains IDE (for example IntelliJ IDEA, PyCharm, WebStorm, Rider or DataGrip), JetBrains Air ... or AI Coding Agent Junie.
 
-而本仓的实际情况：
+而本仓的实际情况（**2026-12-18 复核，已与下文一、二两节的旧结论不同**）：
 
 | 检查项 | 结果 |
 |---|---|
-| `.junie/` 目录 | **存在但是空的**（`ls -la` 只有 `.` 和 `..`） |
-| `.run/` 目录 | 不存在 |
-| `.idea/` 目录 | 不存在 |
-| 本机 JetBrains IDE | **`/Applications` 里没有任何 JetBrains 产品** |
-| `junie` CLI | 本机没有 |
-| 任何 JetBrains 工具的使用痕迹 | **零** |
+| `.idea/` 目录 | **已提交**（`.gitignore` / `.iml` / `modules.xml` / `vcs.xml` 共 4 个文件，`git ls-files .idea`） |
+| `docs/ide/` inspection 输出 | **已提交**四份：两次运行（12-17 reduced profile / 12-18 default profile）各出整仓 + 本构建单文件。**两次的 `[ERROR]` 数不一致（0 vs 101），已在 README 与 `AI_SHOWCASE.md` § 5 里写明原因和复现命令** |
+| 本机 JetBrains IDE | **`/Applications/WebStorm.app` 2026.3.2**，另有 DataGrip |
+| `.run/` 目录 | 不存在（未做运行配置） |
+| `.junie/` 目录 | **已删除（2026-12-18）**。它此前是空目录，而空目录 git 根本不会提交——仓库里等于从不存在。留着只会像一个「想过但没做」的痕迹，按站主决定删掉 |
+| `junie` CLI | 未安装。JetBrains 官方 `4327.4` 包在本机验证可运行（`--version` → `26.12.2`），但认证需站主在浏览器登 JetBrains 账号，agent 走不到那一步 |
 
-**这条直接打到官方评审 5 条里的第 1 条（Technological Implementation：「项目多彻底、多熟练地使用了 JetBrains 工具？」）—— 这一条占 1/5 权重，当前得分等于 0。**
-
-而且官方**鼓励**提交 `.idea` / `.junie` / `.air` 目录作为佐证：
+**所以第 1 条不再是 0 分。** 官方要求「至少一个 JetBrains 工具」，WebStorm + 已提交的 `.idea/` + 四份 inspection 输出已经满足这一条。`.junie/` / `.air/` 是官方**鼓励**（encouraged），不是 required：
 
 > we encourage committing your .idea, .junie or .air folder as supporting evidence.
 
-这三个目录当前一个都没有。
+`.idea/` 已经在仓库里，这一项的证据是实的。**仍未抬起来的是「深度」**：两次盲评都判 Technological 2/5，理由一致——七秒 `Inspect Code` 只证明「文件在 WebStorm 里打开过」，不证明「在里面构建过」。真正的抬分项是 `AI_SHOWCASE.md`（第七节第 9 条），那是仓库任务，不是视频任务。
 
 ## 二、🔴 第二条：没有公开仓库、没有开源协议
 
@@ -63,18 +61,19 @@
 >
 > The repository must be **public and open source by including an open source license file. This license should be detectable and visible at the top of the repository page (in the About section)**.
 
-本仓实际情况：
+本仓实际情况（**2026-12-18 复核**）：
 
 ```
 $ git -C ~/code/github/whyiyhw/c9-booth-arcade remote -v
-（空）
-$ ls LICENSE* README*
-（都没有）
+origin  https://github.com/whyiyhw/c9-booth-arcade.git (fetch)
+origin  https://github.com/whyiyhw/c9-booth-arcade.git (push)
+$ ls LICENSE README.md
+LICENSE     README.md
 ```
 
-**本仓没有任何 remote**——从来没推过任何地方。也没有 LICENSE，也没有 README。
+**这一条已经补齐**：remote 指向公开 GitHub 仓，`LICENSE` 是 MIT，`README.md` 有 Play it / How it plays / Controls / Build with JetBrains / Verification / Repository layout 六节。下文是本审计写下时的原始状态，保留作为它当时确实是 0 的记录。
 
-这条和第一条是连着的：要证明「用 JetBrains 构建」，最自然的证据就是那个公开仓库里的 `.idea/` 目录。仓库不存在，证据就无处可放。
+这条和第一条是连着的：要证明「用 JetBrains 构建」，最自然的证据就是那个公开仓库里的 `.idea/` 目录——那个目录现在已经在里面了。
 
 ## 三、🔴 第三条：demo 链接评访问不到
 
@@ -102,7 +101,11 @@ $ ls LICENSE* README*
 
 官方第 1 条（JetBrains 使用）、第 3 条（Potential Impact 的真实问题）、第 5 条（Presentation 视频）——**这三条当前没有任何投入**。
 
+> **2026-12-18 复核后这句已过时。** 第 1 条有投入了（WebStorm + `.idea/` + 四份 inspection + `AI_SHOWCASE.md`），第 5 条有一支 35 秒成片（未上传 YouTube），第 3 条仍然没有真实受众证据——没有真人盲测记录，没有展台实拍。所以现在是 **1 条有证据、1 条有片子没上线、1 条还是空的**，不是三条全零。
+
 我可以明确说：**按现在这个状态提交，拿到 Category 3 冠军的概率极低**，不是因为游戏不好，是因为 5 条里有 3 条是 0 分。$6,000 那条奖看的是 5 条，不是单条。
+
+> 上面这句判断写于三条全零的时候。今天能说的是：Technological 两次盲评都是 2/5，Presentation 三次盲评分别是 13 / 15 / 15（满分 25，评的是片子与脚本），Impact 一次都没有测过。**我不给总分**——5 条等权怎么加权是评审的事，agent 算一个总分只是把自己的假设写成事实。能确认的是：三条里两条已经从 0 变成有材料，Impact 仍是空的，它要真人在展台前站 5 秒，agent 拍不出来。
 
 ## 五、Category 3 的具体要求（原文）
 
@@ -113,17 +116,29 @@ $ ls LICENSE* README*
 
 ## 六、提交材料清单（逐条对照本仓现状）
 
-| # | 官方要求 | 本仓现状 |
+| # | 官方要求 | 本仓现状（**2026-12-18 复核**） |
 |---|---|---|
-| 1 | 用至少一个 JetBrains 工具构建 | ❌ 零 |
-| 2 | 公开代码仓库（GitHub/GitLab/Bitbucket），含全部源码+资产+运行说明 | ❌ 无 remote，无 README |
-| 3 | 仓库 public + 开源 LICENSE 在 About 区可见 | ❌ 无 LICENSE |
-| 4 | 文字描述（讲功能 + **演示用了 JetBrains 工具**） | ❌ 未写 |
-| 5 | 可评审的 demo 链接 | ⚠️ 有，但只有内网 |
-| 6 | 演示视频 ≤ 3 分钟，**YouTube 公开**，含**目标设备实拍**，无第三方商标/音乐 | ❌ 无 |
-| 7 | Methodology Write-up | ❌ 无 |
-| 8 | 全英文（否则需附英文翻译） | ❌ 全仓中文 |
-| 9 | Bonus：公开文档 / 博客 / 短视频 / `AI_SHOWCASE.md` | ⚠️ 素材极其充足（8 轮实验 + 跨机 agent 协作），但没有成文 |
+| 1 | 用至少一个 JetBrains 工具构建 | ✅ **满足** — WebStorm 2026.3.2 + 已提交的 `.idea/` + `docs/ide/` 四份 inspection 输出（两次运行，见第一节的 profile 差异说明） |
+| 2 | 公开代码仓库（GitHub/GitLab/Bitbucket），含全部源码+资产+运行说明 | ✅ **满足** — `github.com/whyiyhw/c9-booth-arcade`，README 六节：Play it（含 Pages 链接+单文件）/ How it plays / Controls / Build with JetBrains / Verification / Repository layout |
+| 3 | 仓库 public + 开源 LICENSE 在 About 区可见 | ✅ **满足** — MIT，`LICENSE` 在仓根 |
+| 4 | 文字描述（讲功能 + **演示用了 JetBrains 工具**） | ⚠️ Description 仍未写；README § Build with JetBrains 已有可搬的素材 |
+| 5 | 可评审的 demo 链接 | ✅ **满足** — GitHub Pages 已部署（见 README 顶部链接） |
+| 6 | 演示视频 ≤ 3 分钟，**YouTube 公开**，含**目标设备实拍**，无第三方商标/音乐 | ⚠️ `video/bugbash-demo-v4.mp4` 35 s 已成片（本地，未传 YouTube）；**缺目标设备实拍** |
+| 7 | Methodology Write-up | ❌ 未写。素材在 `EXPERIMENTS.md`（八轮假设+实测）、`HANDOFF-ASTRA.md`、`AI_SHOWCASE.md`（分工与合作方法） |
+| 8 | 全英文（否则需附英文翻译） | ⚠️ README 是英文；`docs/` 与 `JAM.md` 仍是中文 |
+| 9 | Bonus：公开文档 / 博客 / 短视频 / `AI_SHOWCASE.md` | ⚠️ **`AI_SHOWCASE.md` 已成文**（7 节，含「哪个数字复现不了」那一节）。它是唯一能抬 Technological 2/5 的项，**抬没抬起来要评审说，不是我们说** |
+
+## 六之二、2026-12-18 这次复核推翻了什么
+
+三处，都是「之前写着已做 / 做不到，现在不一样了」：
+
+| 项 | 旧记录 | 实际 |
+|---|---|---|
+| 「本机没有 JetBrains IDE」 | 第一节与第八节第 1 条都这么写 | `/Applications/WebStorm.app` 2026.3.2 已装，`.idea/` 已提交 |
+| 「没有公开仓库 / 没有 LICENSE」 | 第二节 | remote 指向公开仓，MIT，Pages 返回 200 |
+| 「inspection 输出两份，`[ERROR]` 为 0」 | 第一节 | **四份**，两次运行。默认 profile 那次是 101 个 `[ERROR]`，全是 `CssUnresolvedCustomProperty` 误报。原因与复现命令在 README § Build with JetBrains 与 `AI_SHOWCASE.md` § 5 |
+
+**第二节到第九节里那些「本机没有 / 从来没推过」的原文没有删** —— 它们是这份审计在当时为真的记录，删掉就变成「一直是这个样子」，那是另一种不诚实。新增的复核段落才是当前状态。
 
 ## 七、按截止日倒排的建议顺序
 
@@ -148,8 +163,8 @@ $ ls LICENSE* README*
 4. **拍视频 / 录 YouTube**：我录像质量为 0，且没有陈述能力。
 5. **英文文案**：能写，但需要站主审口吻。
 
-## 九、一处需要站主现在就拍板的冲突
+## 九、一处需要站主现在就拍板的冲突（**已解决**）
 
 `AGENTS.md` / 交接文档里写着「本目录是只在本机的 git 仓库，不推 GitHub」（这条来自 idea_finder 的规矩）。但黑客松规则**硬性要求公开仓库**。
 
-**这两条互斥。** 不是我能决定的，需要站主明确一句：这个仓要不要推公开 GitHub。
+**这条冲突已经消解**：仓库已推公开 GitHub（`github.com/whyiyhw/c9-booth-arcade`），MIT 协议，Pages 已上线并验证可访问（`https://whyiyhw.github.io/c9-booth-arcade/` 返回 200，`/prototypes/bugbash-v6/` 也返回 200）。那条「不推 GitHub」的规矩属于 idea_finder，不适用于本仓。

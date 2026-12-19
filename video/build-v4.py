@@ -9,7 +9,7 @@ Picture
   8.0 11.3  R 12.2-15.5  keycap chain
  11.3 15.0  R 24.0-27.7  panic tint, clock 07 -> 04
  15.0 19.3  R 30.8-35.13 PATCHED! + the +1 BUG gag
- 19.3 26.8  take-webstorm 25.6-33.1  repo open, panel holds 89 warnings
+ 19.3 26.8  take-webstorm-v5 27.3-34.8  repo open, panel holds 88 warnings
  26.8 30.8  card-offline (still frame; shot 7 pending a real capture)
  30.8 35.3  end card
  ------------------------------------------------------------------
@@ -46,18 +46,21 @@ LOUD_TARGET = -16.0     # LUFS integrated, the script's target
 # screen recording down to the WebStorm window so no browser tabs or desktop
 # can leak into a judged video.
 # push = linear zoom factor over the shot (0.12 = 1.00x -> 1.12x).
-# take-webstorm.mp4 is a *near-static* recording: measured over all 1020 frames,
-# the only real UI events are at 16.03 (search dialog opens) and 19.20 (it
-# closes). Everything else — including 25.6-33.1 — is the editor caret blinking
-# (3 px at x=972..993, y=386). So no window of it carries real motion, and the
-# slow push-in is what keeps shot 6 from reading as a stalled render.
+# take-webstorm-v5.mp4 (1920x1080@30, 49.97 s) replaced the 2560x1440 take on
+# 2026-12-19: the display had dropped to 1920x1080, Snipaste (whose hover
+# tooltip sat in the old take's top-right corner) was closed for the re-record,
+# and the panel now reads 88 / 569 / 26 / 129 / 26 instead of 89 / 565 / 11 / 91 / 16.
+# Measured on all 500 frames at 10 fps the take is still near-static: the only
+# UI event is at 29.00 (CSS row gets selected, right pane fills), everything
+# else is the caret (3 px at x=972..993, y=386). 27.3-34.8 puts that event at
+# film 21.03 and falls back on the slow push-in to keep the shot moving.
 SEGMENTS = [
     ("01-esc",     "clip",  f"{R}/take-round.mp4",     19.2, 23.2, 0.0, 0.22, "title-tag", None, None),
     ("02-split",   "clip",  f"{R}/take-round.mp4",      2.9,  6.9, 0.22, 0.22, None, None, None),
     ("03-keycap",  "clip",  f"{R}/take-round.mp4",     12.2, 15.5, 0.22, 0.22, None, None, None),
     ("04-panic",   "clip",  f"{R}/take-round.mp4",     24.0, 27.7, 0.22, 0.22, None, None, None),
     ("05-card",    "clip",  f"{R}/take-round.mp4",     30.8, 35.13, 0.22, 0.30, None, None, None),
-    ("06-webstorm","clip",  f"{R}/take-webstorm.mp4",  25.6, 33.1, 0.25, 0.25, None, (495, 235, 1400, 1000), 0.18),
+    ("06-webstorm","clip",  f"{R}/take-webstorm-v5.mp4", 27.3, 34.8, 0.25, 0.25, None, (0, 29, 1843, 1050), 0.16),
     ("07-offline", "card",  f"{CARDS}/card-offline.png", 0, 0, 0.25, 0.25, None, None, None),
     ("08-end",     "card",  f"{CARDS}/card-end.png",     0, 0, 0.35, 1.4, None, None, None),
 ]
